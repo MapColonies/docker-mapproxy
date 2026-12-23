@@ -64,7 +64,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     "opentelemetry-instrumentation-psycopg2" \
     "psycopg2-binary" \
     "boto3" \
-    "sqlalchemy" \
+    "sqlalchemy[asyncio]" \
     "redis[hiredis]"
 
 # Apply MapProxy patches
