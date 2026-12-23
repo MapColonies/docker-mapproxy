@@ -136,6 +136,12 @@ globals:
 | `PROCESSES` | `6`     | Number of uWSGI worker processes (`--processes`) |
 | `THREADS`   | `10`    | Threads per worker (`--threads`)                 |
 
+#### S3 cache
+
+| Variable               | Default | Description                                                              |
+| ---------------------- | ------- | ------------------------------------------------------------------------ |
+| `S3_HTTP_POOL_MAXSIZE` | `32`    | S3 connections kept open per uWSGI worker process, shared by its threads |
+
 #### OpenTelemetry — General
 
 | Variable                      | Default           | Description                                          |
@@ -424,8 +430,8 @@ stock upstream behaviour (useful for upstream-compat testing).
 
 | Patch                            | Target                                        | Why                                                                                                       |
 | -------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `redis.py`                       | `mapproxy/cache/redis.py`                     | Redis resilience — short timeouts, retries, TLS (see the Redis env vars)                                   |
-| `s3.py`                          | `mapproxy/cache/s3.py`                        | S3/MinIO fixes, including signing `use_http_get` reads so private buckets work                             |
+| `redis.py`                       | `mapproxy/cache/redis.py`                     | Redis resilience — short timeouts, retries, TLS (see the Redis env vars); reads a batch of tiles in one request |
+| `s3.py`                          | `mapproxy/cache/s3.py`                        | S3/MinIO fixes, including signing `use_http_get` reads so private buckets work; reuses one S3 client per process |
 | `wmts_capabilities_compat.py`    | `mapproxy/service/templates/wmts100capabilities.xml` | Fixes the invalid `<ows:SupportedCRS>` urn MapProxy emits since 6.0.0 |
 
 The WMTS one corrects exactly one element — changed by upstream MapProxy

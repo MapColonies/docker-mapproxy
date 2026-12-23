@@ -119,10 +119,8 @@ class RedisCache(TileCacheBase):
 
         try:
             log.debug('store_key, key: %s' % key)
-            r = self.r.set(key, data)
-            if self.ttl:
-                # use ms expire times for unit-tests
-                self.r.pexpire(key, int(self.ttl * 1000))
+            # use ms expire times for unit-tests
+            r = self.r.set(key, data, px=int(self.ttl * 1000) if self.ttl else None)
         except redis.exceptions.TimeoutError as e:
             log.error('REDIS:store_key timeout error, returning false. %s' % e)
             # tile_buffer() set tile.stored=True; undo it so a fallback cache
@@ -154,6 +152,26 @@ class RedisCache(TileCacheBase):
         except redis.exceptions.ConnectionError as e:
             log.error('Error during connection %s' % e)
             return False
+
+    def load_tiles(self, tiles, with_metadata=False, dimensions=None):
+        missing = [t for t in tiles if t.coord is not None and not t.source]
+        if not missing:
+            return True
+
+        try:
+            log.debug('get_keys, count: %d' % len(missing))
+            tiles_data = self.r.mget([self._key(t) for t in missing])
+        except redis.exceptions.TimeoutError as e:
+            log.error('REDIS:get_keys timeout error, returning false. %s' % e)
+            return False
+        except redis.exceptions.ConnectionError as e:
+            log.error('Error during connection %s' % e)
+            return False
+
+        for tile, tile_data in zip(missing, tiles_data):
+            if tile_data:
+                tile.source = ImageSource(BytesIO(tile_data))
+        return all(tiles_data)
 
     def load_tile_metadata(self, tile, dimensions=None):
         if tile.timestamp:
