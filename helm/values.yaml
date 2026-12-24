@@ -525,3 +525,15 @@ uwsgiExporter:
       requests:
         cpu: 100m
         memory: 128Mi
+
+# Grafana dashboard for the metrics that nginx.fluentbit derives from the access log.
+# It has an environment picker, so enable it in only one release per Grafana: releases
+# sharing a Grafana would overwrite each other's copy.
+dashboards:
+  enabled: false
+  # Grafana folder to load the dashboard into
+  folder: Raster
+  # UID of the Grafana datasource holding the MapProxy metrics
+  prometheusDatasourceUid: prometheus
+  # Namespace selected when the dashboard opens; defaults to the release namespace
+  defaultEnvironment: ""
