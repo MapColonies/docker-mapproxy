@@ -1,7 +1,3 @@
--------------------------------------------------------------------------------
--- Helper Functions
--------------------------------------------------------------------------------
-
 local function url_decode(str)
     if not str then return "" end
     local decoded = str:gsub("+", " "):gsub("%%(%x%x)", function(h)
@@ -13,7 +9,7 @@ end
 local function parse_query_string(query)
     local params = {}
     if not query or query == "" then return params end
-    for k, v in query:gmatch("([^&]+)=([^&]+)") do
+    for k, v in query:gmatch("([^&=]+)=([^&]+)") do
         params[string.lower(k)] = url_decode(v)
     end
     return params
@@ -43,9 +39,29 @@ local function bounded(value, allowed)
     return "other"
 end
 
--------------------------------------------------------------------------------
--- Parsers (KVP and RESTful)
--------------------------------------------------------------------------------
+-- Layer is client input too. An invalid UTF-8 label value makes Prometheus reject the whole
+-- scrape, so only plain characters pass. MapProxy answers an unknown layer with 4xx/5xx
+-- (WMS: 500), so the layer is kept on successful responses only.
+local MAX_LAYER_LENGTH = 128
+
+local function bounded_layer(layer, status)
+    if layer == nil then return "none" end
+    if status == nil or status >= 400 then return "other" end
+    -- WMS LAYERS is a list; every combination and order would be its own series.
+    if layer:find(",", 1, true) then return "multiple" end
+    if #layer > MAX_LAYER_LENGTH or not layer:match("^[%w_%.:%-]+$") then return "other" end
+    return layer
+end
+
+-- Rendered by Helm: same condition that adds auth_request in mapproxy-server.conf.
+local AUTH_ENFORCED = {{ if and .Values.global.opalaEnabled .Values.nginx.authorization.enabled }}true{{ else }}false{{ end }}
+
+-- client_name is used only for the locations covered by auth_request in mapproxy-server.conf.
+local function token_validated(path)
+    if not AUTH_ENFORCED then return false end
+    local rest = path:match("/service(.*)$")
+    return rest == nil or rest:find("^/wmt?s") ~= nil
+end
 
 local function parse_kvp(params)
     local service   = params["service"] and string.upper(params["service"])
@@ -99,13 +115,7 @@ local function zoom_group(zoom)
     return "19+"
 end
 
--------------------------------------------------------------------------------
--- Main Fluent Bit Entrypoint
--------------------------------------------------------------------------------
-
 function parse_mapproxy_request(tag, timestamp, record)
-    -- The URL lives at Attributes["url.path"] / Attributes["url.query"] -
-    -- Fluent Bit's json parser never produces a top-level "request_uri".
     local attrs = record["Attributes"] or {}
     local path         = attrs["url.path"] or ""
     local query_string = attrs["url.query"] or ""
@@ -126,14 +136,12 @@ function parse_mapproxy_request(tag, timestamp, record)
         return 0, 0, 0
     end
 
-    -- Both come off nginx as strings ("200", "0.043").
     local status = tonumber(attrs["http.response.status_code"])
+    layer = bounded_layer(layer, status)
 
-    -- client_name is only logged when nginx.authorization is enabled. On 401/403 the token
-    -- was rejected, so neither its subject nor the requested layer can be trusted as a label;
-    -- any other status means auth_request passed, so both are kept (incl. 400/404).
     local client = attrs["mapcolonies.http.auth.token.client_name"]
-    if client == nil or client == "" then client = "anonymous" end
+    if client == nil or client == "" or not token_validated(path) then client = "anonymous" end
+    -- Rejected request: neither the token subject nor the layer can be trusted.
     if status == 401 or status == 403 then
         client = "unauthorized"
         layer  = "unauthorized"
@@ -141,19 +149,13 @@ function parse_mapproxy_request(tag, timestamp, record)
 
     record["ogc_service"]    = service
     record["ogc_operation"]  = bounded(operation, KNOWN_OPERATIONS)
-    record["ogc_layer"]      = layer  or "none"
+    record["ogc_layer"]      = layer
     record["ogc_zoom"]       = zoom   or "none"
     record["ogc_format"]     = bounded(format, KNOWN_FORMATS)
     record["ogc_zoom_group"] = zoom_group(zoom)
     record["client_name"]    = client
 
-    -- result (ok/error) + a numeric request_time, for the latency histograms below.
     record["result"] = (status ~= nil and status >= 400) and "error" or "ok"
-
-    local request_time = tonumber(attrs["mapcolonies.request_time"])
-    if request_time ~= nil then
-        record["request_time_seconds"] = request_time
-    end
 
     return 1, timestamp, record
 end

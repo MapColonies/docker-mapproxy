@@ -387,6 +387,11 @@ nginx:
     enabled: false
     accessLog:
       metrics:
+        # Cardinality: the two requests_total counters are labeled by both client_name and
+        # ogc_layer, so series grow with clients x layers (per pod, times zoom group, format and
+        # result). Estimate both counts before enabling. If it gets too big, drop client_name
+        # there and add a separate counter labeled only by client_name and result; the cost is
+        # losing the per-client layer breakdown.
         filters:
           - name: log_to_metrics
             match: nginx.access
@@ -421,26 +426,18 @@ nginx:
               - ogc_format
               - result
 
-          # Error-rate counter: covers ALL traffic, not just requests that matched
-          # WMS/WMTS - answers "is the endpoint healthy" regardless of OGC extraction.
-          # Labeled by exact status_code; few distinct codes actually occur, so this
-          # stays cheap.
+          # Same as the nginx chart's default, which setting `filters` replaces.
           - name: log_to_metrics
             match: nginx.access
             tag: nginx.metrics
             metric_mode: counter
             metric_namespace: nginx
             metric_subsystem: http
-            metric_name: errors_total
-            metric_description: Total nginx HTTP error responses by status code
-            regex: $Attributes['http.response.status_code'] ^[45]
+            metric_name: responses_total
+            metric_description: Total nginx HTTP responses by status code
             add_label: status_code $Attributes['http.response.status_code']
 
-          # Latency histograms: protocol-split like the counters, but the only label
-          # is result (ok/error) - kept as a separate label rather than dropped,
-          # since a slow upstream timeout (502/504) and a fast validation failure
-          # (400) are different problems and both are worth seeing. No layer/zoom -
-          # a histogram is many bucket-series per label combination already.
+          # `result` is the only label: every extra one multiplies all histogram buckets.
           - name: log_to_metrics
             match: nginx.access
             tag: nginx.metrics
@@ -449,7 +446,7 @@ nginx:
             metric_subsystem: wms
             metric_name: request_duration_seconds
             metric_description: WMS request latency
-            value_field: request_time_seconds
+            value_field: $Attributes['mapcolonies.request_time']
             regex: ogc_service ^WMS$
             label_field:
               - result
@@ -462,12 +459,13 @@ nginx:
             metric_subsystem: wmts
             metric_name: request_duration_seconds
             metric_description: WMTS request latency
-            value_field: request_time_seconds
+            value_field: $Attributes['mapcolonies.request_time']
             regex: ogc_service ^WMTS$
             label_field:
               - result
     lua:
       enabled: true
+      # A change to custom.lua alone does not restart the pods; run a rollout restart.
       configMap:
         name: "{{ .Release.Name }}-mapproxy-nginx-configmap"
         key: custom.lua
