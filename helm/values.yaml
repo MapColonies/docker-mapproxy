@@ -535,5 +535,7 @@ dashboards:
   folder: Raster
   # UID of the Grafana datasource holding the MapProxy metrics
   prometheusDatasourceUid: prometheus
+  # UID of the Grafana Loki datasource holding the MapProxy pod logs (Redis error panels)
+  lokiDatasourceUid: aerw3p4zssr28c
   # Namespace selected when the dashboard opens; defaults to the release namespace
   defaultEnvironment: ""

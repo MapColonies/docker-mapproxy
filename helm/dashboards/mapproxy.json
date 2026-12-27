@@ -16,7 +16,7 @@
         "y": 0
       },
       "id": 17,
-      "title": "Overview (selected time range)",
+      "title": "${service:text} health: is it up, failing or slow?",
       "type": "row"
     },
     {
@@ -24,28 +24,49 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "WMTS requests in the selected time range. A counter reset inside one pod is undercounted.",
+      "description": "Ready MapProxy pods out of the number the deployment asks for. Click the number for the pod names, not-ready ones first. Green: all ready. Orange: some are not. Red: none are. Grey 0/0: not deployed in this namespace. Not affected by the Pod filter.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "text",
                 "value": null
+              },
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
+                "color": "green",
+                "value": 1
               }
             ]
           },
-          "unit": "short"
-        }
+          "unit": "percentunit",
+          "links": [
+            {
+              "title": "Show pod names",
+              "url": "/d/${__dashboard.uid}?${__url_time_range}&${__all_variables}&viewPanel=panel-26",
+              "targetBlank": false,
+              "oneClick": true
+            }
+          ]
+        },
+        "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 4,
+        "h": 5,
+        "w": 6,
         "x": 0,
         "y": 1
       },
-      "id": 1,
+      "id": 21,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -56,7 +77,8 @@
           "fields": "",
           "values": false
         },
-        "textMode": "value"
+        "textMode": "name",
+        "orientation": "horizontal"
       },
       "pluginVersion": "",
       "targets": [
@@ -65,15 +87,15 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "sum(clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)",
+          "expr": "((((sum(kube_deployment_status_replicas_ready{exported_namespace=\"$namespace\", deployment=~\".*mapproxy-${service}-.*\"}) or vector(0))) / (((sum(kube_deployment_spec_replicas{exported_namespace=\"$namespace\", deployment=~\".*mapproxy-${service}-.*\"}) or vector(0))) > 0)) or vector(-1)) * on () group_left (ready) count_values(\"ready\", (sum(kube_deployment_status_replicas_ready{exported_namespace=\"$namespace\", deployment=~\".*mapproxy-${service}-.*\"}) or vector(0))) * on () group_left (total) count_values(\"total\", (sum(kube_deployment_spec_replicas{exported_namespace=\"$namespace\", deployment=~\".*mapproxy-${service}-.*\"}) or vector(0)))",
           "format": "time_series",
           "instant": true,
-          "legendFormat": "__auto",
+          "legendFormat": "{{ "{{" }}ready{{ "}}" }}/{{ "{{" }}total{{ "}}" }}",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "WMTS requests",
+      "title": "Pods ready",
       "type": "stat"
     },
     {
@@ -81,68 +103,9 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "WMS requests in the selected time range. 0 also appears when no WMS series exists yet. A counter reset inside one pod is undercounted.",
+      "description": "Exceptions counted by the uWSGI workers in the selected time range. Often this is a client that disconnected before the response was sent (\"OSError: write error\" in the logs), which is low priority. Redis connection errors are not counted here; see the Redis panel. Not affected by the Pod filter.",
       "fieldConfig": {
         "defaults": {
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
-          "unit": "short"
-        }
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 4,
-        "y": 1
-      },
-      "id": 2,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      },
-      "pluginVersion": "",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "sum(clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)",
-          "format": "time_series",
-          "instant": true,
-          "legendFormat": "__auto",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "WMS requests",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-      },
-      "description": "Share of WMS and WMTS requests with status 400 or above, including rejected tokens (401/403).",
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 1,
-          "noValue": "No traffic",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -151,25 +114,21 @@
                 "value": null
               },
               {
-                "color": "yellow",
-                "value": 0.01
-              },
-              {
-                "color": "red",
-                "value": 0.05
+                "color": "orange",
+                "value": 1
               }
             ]
           },
-          "unit": "percentunit"
+          "unit": "short"
         }
       },
       "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 8,
+        "h": 5,
+        "w": 6,
+        "x": 6,
         "y": 1
       },
-      "id": 3,
+      "id": 23,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -189,7 +148,7 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "(sum((clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__range]) * 0), 0) or clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__range]) * 0), 0))) or vector(0)) / (sum((clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0) or clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0))) > 0)",
+          "expr": "round((sum(increase(uwsgi_worker_exceptions_total{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__range])) or vector(0)))",
           "format": "time_series",
           "instant": true,
           "legendFormat": "__auto",
@@ -197,15 +156,203 @@
           "refId": "A"
         }
       ],
-      "title": "OGC error ratio",
+      "title": "Exceptions",
       "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
+      },
+      "description": "Redis errors and warnings in the MapProxy logs: which pods, the message, how many times, and when it last appeared in the selected time range. The footer under Pod is the number of different pods affected. Count is corrected for duplicate log lines in Loki, so it can be slightly off. Matches any log line that mentions redis together with error, warn, exception or timeout. Empty also when a namespace sends no MapProxy logs. Not affected by the Pod filter.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No Redis errors or warnings"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pod"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto",
+                  "wrapText": true
+                }
+              },
+              {
+                "id": "custom.wrapText",
+                "value": true
+              },
+              {
+                "id": "custom.footer.reducers",
+                "value": [
+                  "distinctCount"
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Message"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text",
+                  "wrapText": true
+                }
+              },
+              {
+                "id": "custom.wrapText",
+                "value": true
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": "/^WARN/",
+                      "result": {
+                        "color": "orange",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": "/.*/",
+                      "result": {
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last seen"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Count"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "id": 29,
+      "options": {},
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
+          },
+          "expr": "max by (k8s_pod_name, message) (max_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"(?i)redis\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" | regexp `(?P<message>(?:(?:ERROR|WARNING|WARN|CRITICAL) - )?\\S*(?i:redis).{0,200})` | label_format ts=`{{ "{{" }} __timestamp__ | unixEpoch {{ "}}" }}` | unwrap ts [$__range])) * 1000",
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
+          },
+          "expr": "sum by (k8s_pod_name, message) (count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"(?i)redis\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" | regexp `(?P<message>(?:(?:ERROR|WARNING|WARN|CRITICAL) - )?\\S*(?i:redis).{0,200})` [$__range])) / ${log_copies}",
+          "queryType": "instant",
+          "refId": "B"
+        }
+      ],
+      "title": "Redis",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "names": [
+                "Time"
+              ]
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "k8s_pod_name": 0,
+              "message": 1,
+              "Value #B": 2,
+              "Value #A": 3
+            },
+            "renameByName": {
+              "k8s_pod_name": "Pod",
+              "message": "Message",
+              "Value #A": "Last seen",
+              "Value #B": "Count"
+            }
+          }
+        }
+      ]
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "All nginx 5xx responses, including requests that are not WMS or WMTS. 0 also appears when the metric is not collected.",
+      "description": "All nginx 5xx responses. This metric has no service label, so it does not follow the Service switch. 0 also appears when the metric is not collected.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -225,10 +372,10 @@
         }
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
-        "x": 12,
-        "y": 1
+        "x": 0,
+        "y": 6
       },
       "id": 4,
       "options": {
@@ -258,7 +405,7 @@
           "refId": "A"
         }
       ],
-      "title": "HTTP 5xx responses",
+      "title": "HTTP 5xx (all traffic)",
       "type": "stat"
     },
     {
@@ -266,7 +413,7 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "95th percentile of successful WMTS requests. Estimated from buckets; the top bucket is 10 s.",
+      "description": "95th percentile of successful requests to the selected service. Estimated from buckets; the top bucket is 10 s.",
       "fieldConfig": {
         "defaults": {
           "noValue": "No traffic",
@@ -291,10 +438,10 @@
         }
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
-        "x": 16,
-        "y": 1
+        "x": 4,
+        "y": 6
       },
       "id": 5,
       "options": {
@@ -316,7 +463,7 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__range]) - (last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__range]) * 0), 0)))",
+          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__range]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__range]) * 0), 0)))",
           "format": "time_series",
           "instant": true,
           "legendFormat": "__auto",
@@ -324,7 +471,7 @@
           "refId": "A"
         }
       ],
-      "title": "WMTS p95 latency",
+      "title": "${service:text} p95 latency",
       "type": "stat"
     },
     {
@@ -332,10 +479,9 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "95th percentile of successful WMS requests. Estimated from buckets; the top bucket is 10 s.",
+      "description": "Busiest pod: the highest share of its uWSGI workers busy at once in the selected time range. Each pod has its own queue, so one full pod makes requests wait even when other pods are free. Click the number to compare pods. Includes pods that have since been replaced. Not affected by the Pod filter.",
       "fieldConfig": {
         "defaults": {
-          "noValue": "No traffic",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -344,25 +490,33 @@
                 "value": null
               },
               {
-                "color": "yellow",
-                "value": 1
+                "color": "orange",
+                "value": 0.7
               },
               {
                 "color": "red",
-                "value": 5
+                "value": 0.9
               }
             ]
           },
-          "unit": "s"
+          "unit": "percentunit",
+          "links": [
+            {
+              "title": "Show pod names",
+              "url": "/d/${__dashboard.uid}?${__url_time_range}&${__all_variables}&viewPanel=panel-26",
+              "targetBlank": false,
+              "oneClick": true
+            }
+          ]
         }
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
-        "x": 20,
-        "y": 1
+        "x": 8,
+        "y": 6
       },
-      "id": 6,
+      "id": 24,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -382,7 +536,7 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__range]) - (last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__range) or last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__range]) * 0), 0)))",
+          "expr": "max(max_over_time((sum by (instance) (uwsgi_worker_busy{namespace=\"$namespace\", app=\"mapproxy-${service}\"}) / count by (instance) (uwsgi_worker_busy{namespace=\"$namespace\", app=\"mapproxy-${service}\"}))[$__range:1m]))",
           "format": "time_series",
           "instant": true,
           "legendFormat": "__auto",
@@ -390,8 +544,279 @@
           "refId": "A"
         }
       ],
-      "title": "WMS p95 latency",
+      "title": "Peak busy workers",
       "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "Percentiles per interval, estimated from buckets up to 10 s. Gaps mean no traffic. p99 is shown only for intervals with at least 100 successful requests; below that it is just the slowest request or two.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "always",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 11
+      },
+      "id": 9,
+      "interval": "1m",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0)))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "p50 ok",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0)))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "p95 ok",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0))) and on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\", le=\"+Inf\"}[$__interval]) * 0), 0)) >= 100)",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "p99 ok",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__interval]) * 0), 0)))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "p95 error",
+          "range": true,
+          "refId": "D"
+        }
+      ],
+      "title": "${service:text} latency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "Problem events per interval. Empty or flat at 0 is healthy. HTTP 5xx covers all nginx traffic; the other series follow the Service switch. Compare spikes with the latency panel.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP 5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Exceptions"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Workers killed on timeout"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Container restarts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 11
+      },
+      "id": 25,
+      "interval": "2m",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "sum(clamp_min(last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[$__interval]) - (last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[1h] offset $__interval) or last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[$__interval]) * 0), 0))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "HTTP 5xx",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "round(sum(increase(uwsgi_worker_exceptions_total{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__interval])))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "Exceptions",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "round(sum(increase(uwsgi_worker_harakiri_count_total{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__interval])))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "Workers killed on timeout",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "round(sum(increase(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"}[$__interval])))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "Container restarts",
+          "range": true,
+          "refId": "D"
+        }
+      ],
+      "title": "When it broke: crashes, exceptions, 5xx",
+      "type": "timeseries"
     },
     {
       "collapsed": false,
@@ -399,11 +824,135 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 5
+        "y": 19
       },
       "id": 18,
       "title": "Traffic and errors",
       "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "Requests to the selected service in the selected time range. 0 also appears when it has no series yet. A counter reset inside one pod is undercounted.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 20
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "sum(clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "${service:text} requests",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "Share of requests to the selected service with status 400 or above, including rejected tokens (401/403).",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "noValue": "No traffic",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "percentunit"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 24
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(sum((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__range]) * 0), 0))) or vector(0)) / (sum((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0))) > 0)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "${service:text} error ratio",
+      "type": "stat"
     },
     {
       "datasource": {
@@ -431,7 +980,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "WMTS ok"
+              "options": "ok"
             },
             "properties": [
               {
@@ -446,22 +995,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "WMS ok"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "green",
-                  "mode": "fixed"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "WMTS error"
+              "options": "error"
             },
             "properties": [
               {
@@ -472,29 +1006,14 @@
                 }
               }
             ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "WMS error"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "orange",
-                  "mode": "fixed"
-                }
-              }
-            ]
           }
         ]
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 6
+        "w": 10,
+        "x": 4,
+        "y": 20
       },
       "id": 7,
       "interval": "1m",
@@ -516,27 +1035,15 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "sum by (result) (clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)) / ($__interval_ms / 1000)",
+          "expr": "sum by (result) (clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)) / ($__interval_ms / 1000)",
           "format": "time_series",
           "instant": false,
-          "legendFormat": "WMTS {{ "{{" }}result{{ "}}" }}",
+          "legendFormat": "{{ "{{" }}result{{ "}}" }}",
           "range": true,
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "sum by (result) (clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)) / ($__interval_ms / 1000)",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "WMS {{ "{{" }}result{{ "}}" }}",
-          "range": true,
-          "refId": "B"
         }
       ],
-      "title": "Request rate by service and result",
+      "title": "${service:text} request rate by result",
       "type": "timeseries"
     },
     {
@@ -544,7 +1051,7 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "All nginx 4xx and 5xx responses per interval, not only WMS and WMTS. Empty means no errors were recorded.",
+      "description": "All nginx 4xx and 5xx responses per interval. This metric has no service label, so it does not follow the Service switch. Empty means no errors were recorded.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -564,9 +1071,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 6
+        "w": 10,
+        "x": 14,
+        "y": 20
       },
       "id": 8,
       "interval": "1m",
@@ -596,7 +1103,7 @@
           "refId": "A"
         }
       ],
-      "title": "HTTP error responses by status code",
+      "title": "HTTP errors by status code (all traffic)",
       "type": "timeseries"
     },
     {
@@ -605,245 +1112,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 14
-      },
-      "id": 19,
-      "title": "Latency",
-      "type": "row"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-      },
-      "description": "Percentiles per interval, estimated from buckets up to 10 s. Gaps mean no traffic.",
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "lineWidth": 1,
-            "pointSize": 5,
-            "showPoints": "always",
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            }
-          },
-          "min": 0,
-          "unit": "s"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "p95 error"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "red",
-                  "mode": "fixed"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 15
-      },
-      "id": 9,
-      "interval": "1m",
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "pluginVersion": "",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "histogram_quantile(0.5, sum by (le) (clamp_min(last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0)))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "p50 ok",
-          "range": true,
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0)))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "p95 ok",
-          "range": true,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "histogram_quantile(0.99, sum by (le) (clamp_min(last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0)))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "p99 ok",
-          "range": true,
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__interval]) - (last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[1h] offset $__interval) or last_over_time(mapproxy_wmts_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__interval]) * 0), 0)))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "p95 error",
-          "range": true,
-          "refId": "D"
-        }
-      ],
-      "title": "WMTS latency",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-      },
-      "description": "Percentiles per interval, estimated from buckets up to 10 s. Gaps mean no traffic.",
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "lineWidth": 1,
-            "pointSize": 5,
-            "showPoints": "always",
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            }
-          },
-          "min": 0,
-          "unit": "s"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "p95 error"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "red",
-                  "mode": "fixed"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 15
-      },
-      "id": 10,
-      "interval": "1m",
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "pluginVersion": "",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "histogram_quantile(0.5, sum by (le) (clamp_min(last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0)))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "p50 ok",
-          "range": true,
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0)))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "p95 ok",
-          "range": true,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "histogram_quantile(0.99, sum by (le) (clamp_min(last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) - (last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[1h] offset $__interval) or last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"ok\"}[$__interval]) * 0), 0)))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "p99 ok",
-          "range": true,
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le) (clamp_min(last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__interval]) - (last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[1h] offset $__interval) or last_over_time(mapproxy_wms_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", result=\"error\"}[$__interval]) * 0), 0)))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "p95 error",
-          "range": true,
-          "refId": "D"
-        }
-      ],
-      "title": "WMS latency",
-      "type": "timeseries"
-    },
-    {
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 23
+        "y": 28
       },
       "id": 20,
       "title": "Breakdowns (filtered by Client and Layer)",
@@ -854,42 +1123,250 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "Requests per client, top 10. \"unauthorized\" is a rejected token (401/403); \"anonymous\" had no client name.",
+      "description": "Requests per client: the top 10, plus \"unauthorized\" (a rejected token, 401/403) and \"anonymous\" (no client name) whenever they exist. Share is the part of all requests that match the filters.",
       "fieldConfig": {
         "defaults": {
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "noValue": "No requests"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "#"
+            },
+            "properties": [
               {
-                "color": "blue",
-                "value": null
+                "id": "custom.width",
+                "value": 44
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "1",
+                        "color": "transparent",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "2",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "3",
+                        "color": "transparent",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "4",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 3
+                      },
+                      "4": {
+                        "text": "5",
+                        "color": "transparent",
+                        "index": 4
+                      },
+                      "5": {
+                        "text": "6",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 5
+                      },
+                      "6": {
+                        "text": "7",
+                        "color": "transparent",
+                        "index": 6
+                      },
+                      "7": {
+                        "text": "8",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 7
+                      },
+                      "8": {
+                        "text": "9",
+                        "color": "transparent",
+                        "index": 8
+                      },
+                      "9": {
+                        "text": "10",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 9
+                      },
+                      "10": {
+                        "text": "11",
+                        "color": "transparent",
+                        "index": 10
+                      },
+                      "11": {
+                        "text": "12",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 11
+                      },
+                      "12": {
+                        "text": "13",
+                        "color": "transparent",
+                        "index": 12
+                      },
+                      "13": {
+                        "text": "14",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 13
+                      },
+                      "14": {
+                        "text": "15",
+                        "color": "transparent",
+                        "index": 14
+                      },
+                      "15": {
+                        "text": "16",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 15
+                      },
+                      "16": {
+                        "text": "17",
+                        "color": "transparent",
+                        "index": 16
+                      },
+                      "17": {
+                        "text": "18",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 17
+                      },
+                      "18": {
+                        "text": "19",
+                        "color": "transparent",
+                        "index": 18
+                      },
+                      "19": {
+                        "text": "20",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 19
+                      },
+                      "20": {
+                        "text": "21",
+                        "color": "transparent",
+                        "index": 20
+                      },
+                      "21": {
+                        "text": "22",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 21
+                      },
+                      "22": {
+                        "text": "23",
+                        "color": "transparent",
+                        "index": 22
+                      },
+                      "23": {
+                        "text": "24",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 23
+                      },
+                      "24": {
+                        "text": "25",
+                        "color": "transparent",
+                        "index": 24
+                      },
+                      "25": {
+                        "text": "26",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 25
+                      },
+                      "26": {
+                        "text": "27",
+                        "color": "transparent",
+                        "index": 26
+                      },
+                      "27": {
+                        "text": "28",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 27
+                      },
+                      "28": {
+                        "text": "29",
+                        "color": "transparent",
+                        "index": 28
+                      },
+                      "29": {
+                        "text": "30",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 29
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic",
+                  "applyToRow": true
+                }
               }
             ]
           },
-          "unit": "short"
-        }
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 24
+        "y": 29
       },
       "id": 11,
-      "options": {
-        "displayMode": "basic",
-        "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showUnfilled": false,
-        "valueMode": "color"
-      },
+      "options": {},
       "pluginVersion": "",
       "targets": [
         {
@@ -897,58 +1374,342 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "topk(10, sum by (client_name) ((clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0) or clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0)",
-          "format": "time_series",
+          "expr": "topk(10, sum by (client_name) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0) or sum by (client_name) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", client_name=~\"unauthorized|anonymous\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", client_name=~\"unauthorized|anonymous\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", client_name=~\"unauthorized|anonymous\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0)))",
+          "format": "table",
           "instant": true,
-          "legendFormat": "{{ "{{" }}client_name{{ "}}" }}",
+          "legendFormat": "__auto",
           "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(topk(10, sum by (client_name) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0) or sum by (client_name) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", client_name=~\"unauthorized|anonymous\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", client_name=~\"unauthorized|anonymous\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", client_name=~\"unauthorized|anonymous\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0)))) / on () group_left () (sum(sum by (client_name) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0)))) > 0)",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "B"
         }
       ],
-      "title": "Top clients",
-      "type": "bargauge"
+      "title": "${service:text} top clients",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "names": [
+                "Time"
+              ]
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value #B": "Share",
+              "client_name": "Client"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "index",
+            "alias": "#",
+            "index": {
+              "asPercentile": false
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "#": 0,
+              "Client": 1,
+              "Requests": 2,
+              "Share": 3
+            },
+            "renameByName": {}
+          }
+        }
+      ]
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "Requests per layer, top 10. \"none\" is a request without a layer, such as GetCapabilities.",
+      "description": "Requests per layer, top 10. \"none\" is a request without a layer, such as GetCapabilities. Share is the part of all requests that match the filters.",
       "fieldConfig": {
         "defaults": {
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "noValue": "No requests"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "#"
+            },
+            "properties": [
               {
-                "color": "blue",
-                "value": null
+                "id": "custom.width",
+                "value": 44
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "1",
+                        "color": "transparent",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "2",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "3",
+                        "color": "transparent",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "4",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 3
+                      },
+                      "4": {
+                        "text": "5",
+                        "color": "transparent",
+                        "index": 4
+                      },
+                      "5": {
+                        "text": "6",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 5
+                      },
+                      "6": {
+                        "text": "7",
+                        "color": "transparent",
+                        "index": 6
+                      },
+                      "7": {
+                        "text": "8",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 7
+                      },
+                      "8": {
+                        "text": "9",
+                        "color": "transparent",
+                        "index": 8
+                      },
+                      "9": {
+                        "text": "10",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 9
+                      },
+                      "10": {
+                        "text": "11",
+                        "color": "transparent",
+                        "index": 10
+                      },
+                      "11": {
+                        "text": "12",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 11
+                      },
+                      "12": {
+                        "text": "13",
+                        "color": "transparent",
+                        "index": 12
+                      },
+                      "13": {
+                        "text": "14",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 13
+                      },
+                      "14": {
+                        "text": "15",
+                        "color": "transparent",
+                        "index": 14
+                      },
+                      "15": {
+                        "text": "16",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 15
+                      },
+                      "16": {
+                        "text": "17",
+                        "color": "transparent",
+                        "index": 16
+                      },
+                      "17": {
+                        "text": "18",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 17
+                      },
+                      "18": {
+                        "text": "19",
+                        "color": "transparent",
+                        "index": 18
+                      },
+                      "19": {
+                        "text": "20",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 19
+                      },
+                      "20": {
+                        "text": "21",
+                        "color": "transparent",
+                        "index": 20
+                      },
+                      "21": {
+                        "text": "22",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 21
+                      },
+                      "22": {
+                        "text": "23",
+                        "color": "transparent",
+                        "index": 22
+                      },
+                      "23": {
+                        "text": "24",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 23
+                      },
+                      "24": {
+                        "text": "25",
+                        "color": "transparent",
+                        "index": 24
+                      },
+                      "25": {
+                        "text": "26",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 25
+                      },
+                      "26": {
+                        "text": "27",
+                        "color": "transparent",
+                        "index": 26
+                      },
+                      "27": {
+                        "text": "28",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 27
+                      },
+                      "28": {
+                        "text": "29",
+                        "color": "transparent",
+                        "index": 28
+                      },
+                      "29": {
+                        "text": "30",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 29
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic",
+                  "applyToRow": true
+                }
               }
             ]
           },
-          "unit": "short"
-        }
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 24
+        "y": 29
       },
       "id": 12,
-      "options": {
-        "displayMode": "basic",
-        "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showUnfilled": false,
-        "valueMode": "color"
-      },
+      "options": {},
       "pluginVersion": "",
       "targets": [
         {
@@ -956,58 +1717,342 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "topk(10, sum by (ogc_layer) ((clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0) or clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0)",
-          "format": "time_series",
+          "expr": "topk(10, sum by (ogc_layer) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0)",
+          "format": "table",
           "instant": true,
-          "legendFormat": "{{ "{{" }}ogc_layer{{ "}}" }}",
+          "legendFormat": "__auto",
           "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(topk(10, sum by (ogc_layer) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0)) / on () group_left () (sum(sum by (ogc_layer) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0)))) > 0)",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "B"
         }
       ],
-      "title": "Top layers",
-      "type": "bargauge"
+      "title": "${service:text} top layers",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "names": [
+                "Time"
+              ]
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value #B": "Share",
+              "ogc_layer": "Layer"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "index",
+            "alias": "#",
+            "index": {
+              "asPercentile": false
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "#": 0,
+              "Layer": 1,
+              "Requests": 2,
+              "Share": 3
+            },
+            "renameByName": {}
+          }
+        }
+      ]
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "WMS and WMTS requests per OGC operation. Unknown operations are grouped as \"other\".",
+      "description": "Requests per OGC operation. Unknown operations are grouped as \"other\". Share is the part of all requests that match the filters.",
       "fieldConfig": {
         "defaults": {
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "noValue": "No requests"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "#"
+            },
+            "properties": [
               {
-                "color": "blue",
-                "value": null
+                "id": "custom.width",
+                "value": 44
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "1",
+                        "color": "transparent",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "2",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "3",
+                        "color": "transparent",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "4",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 3
+                      },
+                      "4": {
+                        "text": "5",
+                        "color": "transparent",
+                        "index": 4
+                      },
+                      "5": {
+                        "text": "6",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 5
+                      },
+                      "6": {
+                        "text": "7",
+                        "color": "transparent",
+                        "index": 6
+                      },
+                      "7": {
+                        "text": "8",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 7
+                      },
+                      "8": {
+                        "text": "9",
+                        "color": "transparent",
+                        "index": 8
+                      },
+                      "9": {
+                        "text": "10",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 9
+                      },
+                      "10": {
+                        "text": "11",
+                        "color": "transparent",
+                        "index": 10
+                      },
+                      "11": {
+                        "text": "12",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 11
+                      },
+                      "12": {
+                        "text": "13",
+                        "color": "transparent",
+                        "index": 12
+                      },
+                      "13": {
+                        "text": "14",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 13
+                      },
+                      "14": {
+                        "text": "15",
+                        "color": "transparent",
+                        "index": 14
+                      },
+                      "15": {
+                        "text": "16",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 15
+                      },
+                      "16": {
+                        "text": "17",
+                        "color": "transparent",
+                        "index": 16
+                      },
+                      "17": {
+                        "text": "18",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 17
+                      },
+                      "18": {
+                        "text": "19",
+                        "color": "transparent",
+                        "index": 18
+                      },
+                      "19": {
+                        "text": "20",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 19
+                      },
+                      "20": {
+                        "text": "21",
+                        "color": "transparent",
+                        "index": 20
+                      },
+                      "21": {
+                        "text": "22",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 21
+                      },
+                      "22": {
+                        "text": "23",
+                        "color": "transparent",
+                        "index": 22
+                      },
+                      "23": {
+                        "text": "24",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 23
+                      },
+                      "24": {
+                        "text": "25",
+                        "color": "transparent",
+                        "index": 24
+                      },
+                      "25": {
+                        "text": "26",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 25
+                      },
+                      "26": {
+                        "text": "27",
+                        "color": "transparent",
+                        "index": 26
+                      },
+                      "27": {
+                        "text": "28",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 27
+                      },
+                      "28": {
+                        "text": "29",
+                        "color": "transparent",
+                        "index": 28
+                      },
+                      "29": {
+                        "text": "30",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 29
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic",
+                  "applyToRow": true
+                }
               }
             ]
           },
-          "unit": "short"
-        }
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 24
+        "y": 29
       },
       "id": 13,
-      "options": {
-        "displayMode": "basic",
-        "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showUnfilled": false,
-        "valueMode": "color"
-      },
+      "options": {},
       "pluginVersion": "",
       "targets": [
         {
@@ -1015,117 +2060,342 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "sum by (ogc_operation) ((clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0) or clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0",
-          "format": "time_series",
+          "expr": "sum by (ogc_operation) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0",
+          "format": "table",
           "instant": true,
-          "legendFormat": "{{ "{{" }}ogc_operation{{ "}}" }}",
+          "legendFormat": "__auto",
           "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(sum by (ogc_operation) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0) / on () group_left () (sum(sum by (ogc_operation) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0)))) > 0)",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "B"
         }
       ],
-      "title": "Requests by operation",
-      "type": "bargauge"
+      "title": "${service:text} requests by operation",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "names": [
+                "Time"
+              ]
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value #B": "Share",
+              "ogc_operation": "Operation"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "index",
+            "alias": "#",
+            "index": {
+              "asPercentile": false
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "#": 0,
+              "Operation": 1,
+              "Requests": 2,
+              "Share": 3
+            },
+            "renameByName": {}
+          }
+        }
+      ]
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "GetTile requests per zoom group: 0-14 overview, 15-18 street level, 19+ maximum detail.",
+      "description": "Requests per response format. Unknown formats are grouped as \"other\". Share is the part of all requests that match the filters.",
       "fieldConfig": {
         "defaults": {
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "noValue": "No requests"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "#"
+            },
+            "properties": [
               {
-                "color": "blue",
-                "value": null
+                "id": "custom.width",
+                "value": 44
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "1",
+                        "color": "transparent",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "2",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "3",
+                        "color": "transparent",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "4",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 3
+                      },
+                      "4": {
+                        "text": "5",
+                        "color": "transparent",
+                        "index": 4
+                      },
+                      "5": {
+                        "text": "6",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 5
+                      },
+                      "6": {
+                        "text": "7",
+                        "color": "transparent",
+                        "index": 6
+                      },
+                      "7": {
+                        "text": "8",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 7
+                      },
+                      "8": {
+                        "text": "9",
+                        "color": "transparent",
+                        "index": 8
+                      },
+                      "9": {
+                        "text": "10",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 9
+                      },
+                      "10": {
+                        "text": "11",
+                        "color": "transparent",
+                        "index": 10
+                      },
+                      "11": {
+                        "text": "12",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 11
+                      },
+                      "12": {
+                        "text": "13",
+                        "color": "transparent",
+                        "index": 12
+                      },
+                      "13": {
+                        "text": "14",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 13
+                      },
+                      "14": {
+                        "text": "15",
+                        "color": "transparent",
+                        "index": 14
+                      },
+                      "15": {
+                        "text": "16",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 15
+                      },
+                      "16": {
+                        "text": "17",
+                        "color": "transparent",
+                        "index": 16
+                      },
+                      "17": {
+                        "text": "18",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 17
+                      },
+                      "18": {
+                        "text": "19",
+                        "color": "transparent",
+                        "index": 18
+                      },
+                      "19": {
+                        "text": "20",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 19
+                      },
+                      "20": {
+                        "text": "21",
+                        "color": "transparent",
+                        "index": 20
+                      },
+                      "21": {
+                        "text": "22",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 21
+                      },
+                      "22": {
+                        "text": "23",
+                        "color": "transparent",
+                        "index": 22
+                      },
+                      "23": {
+                        "text": "24",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 23
+                      },
+                      "24": {
+                        "text": "25",
+                        "color": "transparent",
+                        "index": 24
+                      },
+                      "25": {
+                        "text": "26",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 25
+                      },
+                      "26": {
+                        "text": "27",
+                        "color": "transparent",
+                        "index": 26
+                      },
+                      "27": {
+                        "text": "28",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 27
+                      },
+                      "28": {
+                        "text": "29",
+                        "color": "transparent",
+                        "index": 28
+                      },
+                      "29": {
+                        "text": "30",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 29
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic",
+                  "applyToRow": true
+                }
               }
             ]
           },
-          "unit": "short"
-        }
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 32
-      },
-      "id": 14,
-      "options": {
-        "displayMode": "basic",
-        "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showUnfilled": false,
-        "valueMode": "color"
-      },
-      "pluginVersion": "",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "sum by (ogc_zoom_group) (clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[$__range]) * 0), 0)) > 0",
-          "format": "time_series",
-          "instant": true,
-          "legendFormat": "{{ "{{" }}ogc_zoom_group{{ "}}" }}",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "WMTS tiles by zoom group",
-      "type": "bargauge"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-      },
-      "description": "WMS and WMTS requests per response format. Unknown formats are grouped as \"other\".",
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
-          "unit": "short"
-        }
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 32
+        "y": 37
       },
       "id": 15,
-      "options": {
-        "displayMode": "basic",
-        "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showUnfilled": false,
-        "valueMode": "color"
-      },
+      "options": {},
       "pluginVersion": "",
       "targets": [
         {
@@ -1133,16 +2403,92 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "sum by (ogc_format) ((clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0) or clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0",
-          "format": "time_series",
+          "expr": "sum by (ogc_format) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0",
+          "format": "table",
           "instant": true,
-          "legendFormat": "{{ "{{" }}ogc_format{{ "}}" }}",
+          "legendFormat": "__auto",
           "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(sum by (ogc_format) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0))) > 0) / on () group_left () (sum(sum by (ogc_format) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\"}[$__range]) * 0), 0)))) > 0)",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "B"
         }
       ],
-      "title": "Requests by format",
-      "type": "bargauge"
+      "title": "${service:text} requests by format",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "names": [
+                "Time"
+              ]
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value #B": "Share",
+              "ogc_format": "Format"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "index",
+            "alias": "#",
+            "index": {
+              "asPercentile": false
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "#": 0,
+              "Format": 1,
+              "Requests": 2,
+              "Share": 3
+            },
+            "renameByName": {}
+          }
+        }
+      ]
     },
     {
       "datasource": {
@@ -1152,15 +2498,224 @@
       "description": "Clients, layers and operations with errors, top 20. Empty means no failed requests.",
       "fieldConfig": {
         "defaults": {
-          "noValue": "No failed requests",
-          "unit": "short"
-        }
+          "noValue": "No failed requests"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "#"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 44
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "1",
+                        "color": "transparent",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "2",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "3",
+                        "color": "transparent",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "4",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 3
+                      },
+                      "4": {
+                        "text": "5",
+                        "color": "transparent",
+                        "index": 4
+                      },
+                      "5": {
+                        "text": "6",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 5
+                      },
+                      "6": {
+                        "text": "7",
+                        "color": "transparent",
+                        "index": 6
+                      },
+                      "7": {
+                        "text": "8",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 7
+                      },
+                      "8": {
+                        "text": "9",
+                        "color": "transparent",
+                        "index": 8
+                      },
+                      "9": {
+                        "text": "10",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 9
+                      },
+                      "10": {
+                        "text": "11",
+                        "color": "transparent",
+                        "index": 10
+                      },
+                      "11": {
+                        "text": "12",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 11
+                      },
+                      "12": {
+                        "text": "13",
+                        "color": "transparent",
+                        "index": 12
+                      },
+                      "13": {
+                        "text": "14",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 13
+                      },
+                      "14": {
+                        "text": "15",
+                        "color": "transparent",
+                        "index": 14
+                      },
+                      "15": {
+                        "text": "16",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 15
+                      },
+                      "16": {
+                        "text": "17",
+                        "color": "transparent",
+                        "index": 16
+                      },
+                      "17": {
+                        "text": "18",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 17
+                      },
+                      "18": {
+                        "text": "19",
+                        "color": "transparent",
+                        "index": 18
+                      },
+                      "19": {
+                        "text": "20",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 19
+                      },
+                      "20": {
+                        "text": "21",
+                        "color": "transparent",
+                        "index": 20
+                      },
+                      "21": {
+                        "text": "22",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 21
+                      },
+                      "22": {
+                        "text": "23",
+                        "color": "transparent",
+                        "index": 22
+                      },
+                      "23": {
+                        "text": "24",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 23
+                      },
+                      "24": {
+                        "text": "25",
+                        "color": "transparent",
+                        "index": 24
+                      },
+                      "25": {
+                        "text": "26",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 25
+                      },
+                      "26": {
+                        "text": "27",
+                        "color": "transparent",
+                        "index": 26
+                      },
+                      "27": {
+                        "text": "28",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 27
+                      },
+                      "28": {
+                        "text": "29",
+                        "color": "transparent",
+                        "index": 28
+                      },
+                      "29": {
+                        "text": "30",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 29
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic",
+                  "applyToRow": true
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Errors"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 16,
-        "y": 32
+        "x": 8,
+        "y": 37
       },
       "id": 16,
       "options": {},
@@ -1171,7 +2726,7 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "topk(20, sum by (client_name, ogc_layer, ogc_operation) ((clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[$__range]) * 0), 0) or clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[$__range]) * 0), 0))) > 0)",
+          "expr": "topk(20, sum by (client_name, ogc_layer, ogc_operation) ((clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", result=\"error\"}[$__range]) * 0), 0))) > 0)",
           "format": "table",
           "instant": true,
           "legendFormat": "__auto",
@@ -1179,14 +2734,22 @@
           "refId": "A"
         }
       ],
-      "title": "Failed requests",
+      "title": "${service:text} failed requests",
       "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "names": [
+                "Time"
+              ]
+            }
+          }
+        },
         {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true
-            },
+            "excludeByName": {},
             "indexByName": {},
             "renameByName": {
               "Value": "Errors",
@@ -1194,6 +2757,633 @@
               "ogc_layer": "Layer",
               "ogc_operation": "Operation"
             }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Errors",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "index",
+            "alias": "#",
+            "index": {
+              "asPercentile": false
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "#": 0,
+              "Client": 1,
+              "Layer": 2,
+              "Operation": 3,
+              "Errors": 4
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "GetTile requests per zoom group: 0-14 overview, 15-18 street level, 19+ maximum detail. WMS has no zoom levels, so this is empty when WMS is selected. Share is the part of all GetTile requests that match the filters.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No tiles (WMTS only)"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "#"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 44
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "1",
+                        "color": "transparent",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "2",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "3",
+                        "color": "transparent",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "4",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 3
+                      },
+                      "4": {
+                        "text": "5",
+                        "color": "transparent",
+                        "index": 4
+                      },
+                      "5": {
+                        "text": "6",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 5
+                      },
+                      "6": {
+                        "text": "7",
+                        "color": "transparent",
+                        "index": 6
+                      },
+                      "7": {
+                        "text": "8",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 7
+                      },
+                      "8": {
+                        "text": "9",
+                        "color": "transparent",
+                        "index": 8
+                      },
+                      "9": {
+                        "text": "10",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 9
+                      },
+                      "10": {
+                        "text": "11",
+                        "color": "transparent",
+                        "index": 10
+                      },
+                      "11": {
+                        "text": "12",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 11
+                      },
+                      "12": {
+                        "text": "13",
+                        "color": "transparent",
+                        "index": 12
+                      },
+                      "13": {
+                        "text": "14",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 13
+                      },
+                      "14": {
+                        "text": "15",
+                        "color": "transparent",
+                        "index": 14
+                      },
+                      "15": {
+                        "text": "16",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 15
+                      },
+                      "16": {
+                        "text": "17",
+                        "color": "transparent",
+                        "index": 16
+                      },
+                      "17": {
+                        "text": "18",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 17
+                      },
+                      "18": {
+                        "text": "19",
+                        "color": "transparent",
+                        "index": 18
+                      },
+                      "19": {
+                        "text": "20",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 19
+                      },
+                      "20": {
+                        "text": "21",
+                        "color": "transparent",
+                        "index": 20
+                      },
+                      "21": {
+                        "text": "22",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 21
+                      },
+                      "22": {
+                        "text": "23",
+                        "color": "transparent",
+                        "index": 22
+                      },
+                      "23": {
+                        "text": "24",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 23
+                      },
+                      "24": {
+                        "text": "25",
+                        "color": "transparent",
+                        "index": 24
+                      },
+                      "25": {
+                        "text": "26",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 25
+                      },
+                      "26": {
+                        "text": "27",
+                        "color": "transparent",
+                        "index": 26
+                      },
+                      "27": {
+                        "text": "28",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 27
+                      },
+                      "28": {
+                        "text": "29",
+                        "color": "transparent",
+                        "index": 28
+                      },
+                      "29": {
+                        "text": "30",
+                        "color": "rgba(128, 128, 128, 0.18)",
+                        "index": 29
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic",
+                  "applyToRow": true
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 37
+      },
+      "id": 14,
+      "options": {},
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "sum by (ogc_zoom_group) (clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[$__range]) * 0), 0)) > 0",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(sum by (ogc_zoom_group) (clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[$__range]) * 0), 0)) > 0) / on () group_left () (sum(sum by (ogc_zoom_group) (clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\", client_name=~\"$client\", ogc_layer=~\"$layer\", ogc_operation=\"GETTILE\"}[$__range]) * 0), 0))) > 0)",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "B"
+        }
+      ],
+      "title": "Tiles by zoom group (WMTS only)",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "names": [
+                "Time"
+              ]
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {},
+            "renameByName": {
+              "Value #A": "Requests",
+              "Value #B": "Share",
+              "ogc_zoom_group": "Zoom"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "index",
+            "alias": "#",
+            "index": {
+              "asPercentile": false
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "#": 0,
+              "Zoom": 1,
+              "Requests": 2,
+              "Share": 3
+            },
+            "renameByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 45
+      },
+      "id": 27,
+      "title": "Pods",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "MapProxy pods of the selected service, not-ready ones first. Opened by clicking Pods ready or Peak busy workers. Peak busy workers is the highest share of that pod's workers busy at once in the selected time range. A pod that could not be created at all has no name to list. Share of requests is how the requests in that range were split between the pods listed here. Health checks (one every 10 s per pod) are subtracted, so it is an estimate; it needs at least about 50 real requests in the range.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No pods found"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Not ready",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Ready",
+                        "color": "green",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Peak busy workers"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.7
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "No data",
+                        "color": "text",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share of requests"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "Too few requests",
+                        "color": "text",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "id": 26,
+      "options": {},
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "sort(max by (pod) (kube_pod_status_ready{condition=\"true\", exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"}) * on (pod) group_right () max by (pod, phase) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1))",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(max by (pod) (label_replace(max_over_time((sum by (instance) (uwsgi_worker_busy{namespace=\"$namespace\", app=\"mapproxy-${service}\"}) / count by (instance) (uwsgi_worker_busy{namespace=\"$namespace\", app=\"mapproxy-${service}\"}))[$__range:1m]), \"pod\", \"$1\", \"instance\", \"(.+)\")) and on (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1)) or on (pod) (max by (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1) * 0 - 1)",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "((clamp_min(max by (pod) (label_replace(sum by (instance) (increase(uwsgi_worker_requests_total{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__range])), \"pod\", \"$1\", \"instance\", \"(.+)\")) - on (pod) 6 * sum_over_time((max by (pod) (kube_pod_container_status_running{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\", container=\"mapproxy\"}))[$__range:1m]), 0) and on (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1)) / on () group_left () (sum((clamp_min(max by (pod) (label_replace(sum by (instance) (increase(uwsgi_worker_requests_total{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__range])), \"pod\", \"$1\", \"instance\", \"(.+)\")) - on (pod) 6 * sum_over_time((max by (pod) (kube_pod_container_status_running{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\", container=\"mapproxy\"}))[$__range:1m]), 0) and on (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1))) >= 50)) or on (pod) (max by (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1) * 0 - 1)",
+          "format": "table",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "C"
+        }
+      ],
+      "title": "${service:text} pods",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "exclude": {
+              "names": [
+                "Time"
+              ]
+            }
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "pod": 0,
+              "Value #A": 1,
+              "phase": 2,
+              "Value #B": 3,
+              "Value #C": 4
+            },
+            "renameByName": {
+              "pod": "Pod",
+              "Value #A": "Status",
+              "phase": "Phase",
+              "Value #B": "Peak busy workers",
+              "Value #C": "Share of requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Status",
+                "desc": false
+              }
+            ]
           }
         }
       ],
@@ -1213,6 +3403,34 @@
   "templating": {
     "list": [
       {
+        "type": "custom",
+        "name": "service",
+        "label": "Service",
+        "description": "OGC service shown by the dashboard",
+        "query": "WMTS : wmts, WMS : wms",
+        "current": {
+          "text": "WMTS",
+          "value": "wmts"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "WMTS",
+            "value": "wmts"
+          },
+          {
+            "selected": false,
+            "text": "WMS",
+            "value": "wms"
+          }
+        ],
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "allowCustomValue": false,
+        "skipUrlSync": false
+      },
+      {
         "allowCustomValue": true,
         "current": {
           "text": "{{ .Values.dashboards.defaultEnvironment | default .Release.Namespace }}",
@@ -1224,19 +3442,20 @@
         },
         "hide": 0,
         "includeAll": false,
-        "label": "Environment",
+        "label": "Namespace",
         "multi": false,
         "name": "namespace",
         "options": [],
         "query": {
-          "query": "label_values({__name__=~\"mapproxy_wm(t)?s_requests_total\"}, namespace)",
+          "query": "label_values(kube_deployment_spec_replicas{deployment=~\".*mapproxy-(wmts|wms)-.*\"}, exported_namespace)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
         "sort": 1,
-        "type": "query"
+        "type": "query",
+        "description": "Namespaces that have a MapProxy WMTS or WMS deployment. Request and latency panels stay empty where nginx does not send the MapProxy metrics yet."
       },
       {
         "allValue": ".*",
@@ -1291,7 +3510,7 @@
         "name": "client",
         "options": [],
         "query": {
-          "query": "label_values({__name__=~\"mapproxy_wm(t)?s_requests_total\", namespace=\"$namespace\"}, client_name)",
+          "query": "label_values(mapproxy_${service}_requests_total{namespace=\"$namespace\"}, client_name)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,
@@ -1322,7 +3541,7 @@
         "name": "layer",
         "options": [],
         "query": {
-          "query": "label_values({__name__=~\"mapproxy_wm(t)?s_requests_total\", namespace=\"$namespace\"}, ogc_layer)",
+          "query": "label_values(mapproxy_${service}_requests_total{namespace=\"$namespace\"}, ogc_layer)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,
@@ -1330,6 +3549,33 @@
         "skipUrlSync": false,
         "sort": 1,
         "type": "query"
+      },
+      {
+        "allowCustomValue": false,
+        "current": {
+          "text": "1",
+          "value": "1"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+        },
+        "hide": 2,
+        "includeAll": false,
+        "label": "Log copies",
+        "multi": false,
+        "name": "log_copies",
+        "options": [],
+        "query": {
+          "query": "query_result(max(kube_deployment_status_replicas_ready{exported_namespace=\"infra-services\", deployment=\"infra-alloy\"} or vector(1)))",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "regex": "/} (\\d+)/",
+        "skipUrlSync": true,
+        "sort": 1,
+        "type": "query",
+        "description": "Copies of each log line in Loki: every running infra-alloy collector sends the same lines. Used to correct log counts. Falls back to 1."
       }
     ]
   },
