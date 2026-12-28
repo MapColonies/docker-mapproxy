@@ -31,7 +31,8 @@ from mapproxy.util.py import reraise_exception
 
 try:
     import boto3
-    import botocore
+    import botocore.config
+    import botocore.exceptions
 except ImportError:
     boto3 = None
 
@@ -41,21 +42,26 @@ log = logging.getLogger('mapproxy.cache.s3')
 
 
 # urllib3's default maxsize=1 keeps a single pooled connection per host, so with
-# block=True the concurrent tile fetches issued by load_tiles/store_tiles
-# (async_.Pool) serialize behind that one connection. Size the pool to the batch
-# concurrency (default _concurrent_writer=4, tunable via env) so HTTP-GET/PUT
-# fan-out isn't throttled to one connection.
-_http_pool_maxsize = int(os.environ.get('S3_HTTP_POOL_MAXSIZE', '10'))
+# block=True the concurrent tile fetches issued by load_tiles (async_.Pool)
+# serialize behind that one connection. The pool is shared by all requests of a
+# worker process, so keep it at least as large as _concurrent_readers.
+_http_pool_maxsize = int(os.environ.get('S3_HTTP_POOL_MAXSIZE', '32'))
 _http = urllib3.PoolManager(maxsize=_http_pool_maxsize, block=True)
-_s3_sessions_cache = threading.local()
+_concurrent_readers = 16
+_s3_clients = {}
+_s3_clients_lock = threading.Lock()
 
 
-def s3_session(profile_name=None):
-    if not hasattr(_s3_sessions_cache, 'sessions'):
-        _s3_sessions_cache.sessions = {}
-    if profile_name not in _s3_sessions_cache.sessions:
-        _s3_sessions_cache.sessions[profile_name] = boto3.session.Session(profile_name=profile_name)
-    return _s3_sessions_cache.sessions[profile_name]
+def s3_client(profile_name=None, region_name=None, endpoint_url=None):
+    # Clients are thread-safe but not fork-safe, and uWSGI forks its workers
+    # after loading the app, so each process needs its own.
+    key = (os.getpid(), profile_name, region_name, endpoint_url)
+    with _s3_clients_lock:
+        if key not in _s3_clients:
+            _s3_clients[key] = boto3.session.Session(profile_name=profile_name).client(
+                's3', region_name=region_name, endpoint_url=endpoint_url,
+                config=botocore.config.Config(max_pool_connections=_http_pool_maxsize))
+        return _s3_clients[key]
 
 
 class S3ConnectionError(Exception):
@@ -125,8 +131,7 @@ class S3Cache(TileCacheBase):
             raise ImportError("S3 Cache requires 'boto3' package.")
 
         try:
-            return s3_session(self.profile_name).client(
-                "s3", region_name=self.region_name, endpoint_url=self.endpoint_url)
+            return s3_client(self.profile_name, self.region_name, self.endpoint_url)
         except Exception as e:
             raise S3ConnectionError('Error during connection %s' % e)
 
@@ -187,7 +192,7 @@ class S3Cache(TileCacheBase):
         return True
 
     def load_tiles(self, tiles, with_metadata=True, dimensions=None):
-        p = async_.Pool(min(4, len(tiles)))
+        p = async_.Pool(min(_concurrent_readers, len(tiles)))
         return all(p.map(self.load_tile, tiles))
 
     def load_tile(self, tile, with_metadata=True, dimensions=None):
@@ -218,7 +223,8 @@ class S3Cache(TileCacheBase):
             try:
                 r = self.conn().get_object(Bucket=self.bucket_name, Key=key)
                 self._set_metadata(r, tile)
-                tile.source = ImageSource(r['Body'])
+                # Read here so the download runs in the reader thread and frees its connection.
+                tile.source = ImageSource(io.BytesIO(r['Body'].read()))
             except botocore.exceptions.ClientError as e:
                 # moto get_object can return Error wrapped in Errors...
                 error = e.response.get('Errors', e.response)['Error']
