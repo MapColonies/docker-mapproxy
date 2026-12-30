@@ -1,0 +1,28 @@
+{{- if .Values.dashboards.enabled -}}
+{{- with .Values.dashboards.latencyRanges -}}
+{{- if or (le (float64 .lowMaxMs) 0.0) (ge (float64 .lowMaxMs) (float64 .midMaxMs)) -}}
+{{- fail "dashboards.latencyRanges: lowMaxMs must be above 0 and below midMaxMs" -}}
+{{- end -}}
+{{- end -}}
+{{- $dashboard := tpl (.Files.Get "dashboards/mapproxy.json") . -}}
+{{- if hasKey (fromJson $dashboard) "Error" -}}
+{{- fail "dashboards/mapproxy.json: invalid JSON" -}}
+{{- end -}}
+{{- $chartName := include "mapproxy.name" . -}}
+{{- $releaseName := .Release.Name -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $releaseName }}-{{ $chartName }}-dashboards-configmap
+  labels:
+    app: {{ $releaseName }}-{{ $chartName }}
+    component: dashboards-configmap
+    environment: {{ .Values.environment }}
+    release: {{ $releaseName }}
+    mapcolonies.io/grafana-dashboards: "true"
+  annotations:
+    mapcolonies.io/grafana-dashboards-folder: {{ .Values.dashboards.folder | quote }}
+data:
+  mapproxy.json: |-
+{{ $dashboard | indent 4 }}
+{{- end }}

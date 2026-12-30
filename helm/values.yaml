@@ -535,9 +535,16 @@ dashboards:
   folder: Raster
   # UID of the Grafana datasource holding the MapProxy metrics
   prometheusDatasourceUid: prometheus
-  # UID of the Grafana Loki datasource holding the MapProxy pod logs (Redis error panels)
+  # UID of the Grafana Loki datasource holding the MapProxy pod logs (Redis errors tile and links to the logs)
   lokiDatasourceUid: aerw3p4zssr28c
   # UID of the Grafana Prometheus datasource holding container CPU and memory (pods table)
   kubernetesDatasourceUid: cexc82qu1ko3kc
+  # Response time ranges for the "requests by response time" and QoS panels, in ms:
+  # low is 0 to lowMaxMs, mid is lowMaxMs to midMaxMs, high is anything slower.
+  # Counts are exact when a limit is also a bucket of the request_duration_seconds metrics
+  # (5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000 or 10000 ms), otherwise estimated.
+  latencyRanges:
+    lowMaxMs: 100
+    midMaxMs: 500
   # Namespace selected when the dashboard opens; defaults to the release namespace
   defaultEnvironment: ""

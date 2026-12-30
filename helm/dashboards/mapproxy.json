@@ -51,18 +51,17 @@
           "unit": "percentunit",
           "links": [
             {
-              "title": "Show pod names",
+              "title": "Show the MapProxy pods",
               "url": "/d/${__dashboard.uid}?${__url_time_range}&${__all_variables}&viewPanel=panel-26",
-              "targetBlank": false,
-              "oneClick": true
+              "targetBlank": true
             }
           ]
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 4,
+        "h": 3,
+        "w": 3,
         "x": 0,
         "y": 1
       },
@@ -81,7 +80,7 @@
         "orientation": "horizontal",
         "justifyMode": "center",
         "text": {
-          "valueSize": 44
+          "valueSize": 36
         }
       },
       "pluginVersion": "",
@@ -134,19 +133,18 @@
           "unit": "percentunit",
           "links": [
             {
-              "title": "Show pod names",
+              "title": "Show the nginx pods",
               "url": "/d/${__dashboard.uid}?${__url_time_range}&${__all_variables}&viewPanel=panel-36",
-              "targetBlank": false,
-              "oneClick": true
+              "targetBlank": true
             }
           ]
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 4,
+        "h": 3,
+        "w": 3,
+        "x": 3,
         "y": 1
       },
       "id": 35,
@@ -164,7 +162,7 @@
         "orientation": "horizontal",
         "justifyMode": "center",
         "text": {
-          "valueSize": 44
+          "valueSize": 36
         }
       },
       "pluginVersion": "",
@@ -190,29 +188,33 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "Requests to the selected service in the selected time range, counted by the nginx pods. \"No data\" means the nginx pods are not sending metrics; 0 means they are and there were no requests. A counter reset inside one pod is undercounted.",
+      "description": "**Restarts:** total container restarts (including init containers) of the MapProxy pods that exist now, since each pod was created. Same number as the Restarts column in OpenShift, added up over the pods. It does not depend on the length of the selected time range, and goes back to 0 when the pods are replaced. 0 is healthy.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "green",
                 "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
               }
             ]
           },
-          "unit": "short",
-          "noValue": "No data"
-        }
+          "unit": "short"
+        },
+        "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 8,
-        "y": 1
+        "h": 2,
+        "w": 3,
+        "x": 0,
+        "y": 4
       },
-      "id": 1,
+      "id": 41,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -223,11 +225,11 @@
           "fields": "",
           "values": false
         },
-        "textMode": "value",
+        "textMode": "name",
         "orientation": "horizontal",
         "justifyMode": "center",
         "text": {
-          "valueSize": 44
+          "valueSize": 16
         }
       },
       "pluginVersion": "",
@@ -237,23 +239,92 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "((sum(clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) > 0) or on () ((max(last_over_time(up{app=\"mapproxy-nginx\", namespace=\"$namespace\", instance=~\"$pod\"}[5m])) == 1) * 0))",
+          "expr": "sum(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} or kube_pod_init_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"}) * on () group_left (restarts) count_values(\"restarts\", sum(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} or kube_pod_init_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"}))",
           "format": "time_series",
           "instant": true,
-          "legendFormat": "__auto",
+          "legendFormat": "Restarts: {{ "{{" }}restarts{{ "}}" }}",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "${service:text} requests",
-      "type": "stat"
+      "title": "",
+      "type": "stat",
+      "transparent": true
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "Server errors: share of WMTS and WMS requests that nginx answered with status 5xx, including errors passed on from MapProxy. Yellow from 1%, red from 5%. \"Low traffic\" means fewer than 100 requests in the selected time range, which is too few for a useful ratio; single errors still appear in When it broke. The metric has no service label, so this does not follow the Service switch. \"No data\" means the nginx pods are not sending metrics.",
+      "description": "**Restarts:** total container restarts (including init containers) of the nginx pods that exist now, since each pod was created. Same number as the Restarts column in OpenShift, added up over the pods. It does not depend on the length of the selected time range, and goes back to 0 when the pods are replaced. 0 is healthy.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 3,
+        "x": 3,
+        "y": 4
+      },
+      "id": 42,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "name",
+        "orientation": "horizontal",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 16
+        }
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "sum(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-nginx-.*\"} or kube_pod_init_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-nginx-.*\"}) * on () group_left (restarts) count_values(\"restarts\", sum(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-nginx-.*\"} or kube_pod_init_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-nginx-.*\"}))",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "Restarts: {{ "{{" }}restarts{{ "}}" }}",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "",
+      "type": "stat",
+      "transparent": true
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "Server errors: share of WMTS and WMS requests that nginx answered with status 5xx, including errors passed on from MapProxy. Yellow from 1%, red from 5%. \"Low traffic\" means fewer than 100 requests in the selected time range, which is too few for a useful ratio; single errors still appear in When it broke. The metric has no service label, so this does not follow the Service switch. \"No data\" means the nginx pods are not sending metrics. Click the tile to open the matching logs.",
       "fieldConfig": {
         "defaults": {
           "noValue": "No data",
@@ -287,13 +358,20 @@
                 "value": 0.05
               }
             ]
-          }
+          },
+          "links": [
+            {
+              "title": "Open the nginx 5xx requests in the logs",
+              "url": "/explore?schemaVersion=1&panes=%7B%22logs%22%3A%7B%22datasource%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%7D%2C%22editorMode%22%3A%22code%22%2C%22queryType%22%3A%22range%22%2C%22expr%22%3A%22%7Bk8s_namespace_name%3D%5C%22${namespace}%5C%22%2C%20k8s_deployment_name%3D~%5C%22.%2Amapproxy-nginx-.%2A%5C%22%7D%20%7C%20http_response_status_code%3D~%5C%225..%5C%22%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+              "targetBlank": true
+            }
+          ]
         }
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
-        "x": 12,
+        "x": 6,
         "y": 1
       },
       "id": 4,
@@ -311,7 +389,7 @@
         "orientation": "horizontal",
         "justifyMode": "center",
         "text": {
-          "valueSize": 44
+          "valueSize": 36
         }
       },
       "pluginVersion": "",
@@ -321,7 +399,7 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "(clamp_max((sum(clamp_min(last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[$__range]) - (last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[1h] offset $__range) or last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[$__range]) * 0), 0)) or vector(0)) / (((((sum(clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)) + (sum(clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0))) > 0) or on () ((max(last_over_time(up{app=\"mapproxy-nginx\", namespace=\"$namespace\", instance=~\"$pod\"}[5m])) == 1) * 0)) > 0), 1) and on () (((((sum(clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)) + (sum(clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0))) > 0) or on () ((max(last_over_time(up{app=\"mapproxy-nginx\", namespace=\"$namespace\", instance=~\"$pod\"}[5m])) == 1) * 0)) >= 100)) or on () (((((sum(clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)) + (sum(clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0))) > 0) or on () ((max(last_over_time(up{app=\"mapproxy-nginx\", namespace=\"$namespace\", instance=~\"$pod\"}[5m])) == 1) * 0)) * 0 - 1)",
+          "expr": "(clamp_max((sum(clamp_min(last_over_time({__name__=~\"nginx_http_(errors|responses)_total\", namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[$__range]) - (last_over_time({__name__=~\"nginx_http_(errors|responses)_total\", namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[1h] offset $__range) or last_over_time({__name__=~\"nginx_http_(errors|responses)_total\", namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[$__range]) * 0), 0)) or vector(0)) / (((((sum(clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)) + (sum(clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0))) > 0) or on () ((max(last_over_time(up{app=\"mapproxy-nginx\", namespace=\"$namespace\", instance=~\"$pod\"}[5m])) == 1) * 0)) > 0), 1) and on () (((((sum(clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)) + (sum(clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0))) > 0) or on () ((max(last_over_time(up{app=\"mapproxy-nginx\", namespace=\"$namespace\", instance=~\"$pod\"}[5m])) == 1) * 0)) >= 100)) or on () (((((sum(clamp_min(last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wmts_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0)) + (sum(clamp_min(last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_wms_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) or vector(0))) > 0) or on () ((max(last_over_time(up{app=\"mapproxy-nginx\", namespace=\"$namespace\", instance=~\"$pod\"}[5m])) == 1) * 0)) * 0 - 1)",
           "format": "time_series",
           "instant": true,
           "legendFormat": "5xx ratio",
@@ -337,7 +415,7 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "4xx + 5xx: share of requests to the selected service with status 400 or above, counted by the nginx pods. It mixes client mistakes, such as a rejected token (401/403), with server errors, so it turns yellow from 5% but never red. For server health see nginx 5xx ratio. Shown only from 100 requests in the selected time range. \"No data\" means the nginx pods are not sending metrics.",
+      "description": "4xx + 5xx: share of requests to the selected service with status 400 or above, counted by the nginx pods. It mixes client mistakes, such as a rejected token (401/403), with server errors, so it turns yellow from 5% but never red. For server health see nginx 5xx ratio. Shown only from 100 requests in the selected time range. \"No data\" means the nginx pods are not sending metrics. Click the tile to open the matching logs.",
       "fieldConfig": {
         "defaults": {
           "decimals": 1,
@@ -367,13 +445,20 @@
                 }
               }
             }
+          ],
+          "links": [
+            {
+              "title": "Open the failed requests in the logs",
+              "url": "/explore?schemaVersion=1&panes=%7B%22logs%22%3A%7B%22datasource%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%7D%2C%22editorMode%22%3A%22code%22%2C%22queryType%22%3A%22range%22%2C%22expr%22%3A%22%7Bk8s_namespace_name%3D%5C%22${namespace}%5C%22%2C%20k8s_deployment_name%3D~%5C%22.%2Amapproxy-nginx-.%2A%5C%22%7D%20%7C~%20%5C%22%28%3Fi%29%28service%3D${service}%7C%2F${service}%2F%29%5C%22%20%7C%20http_response_status_code%3D~%5C%22%5B45%5D..%5C%22%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+              "targetBlank": true
+            }
           ]
         }
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
-        "x": 16,
+        "x": 10,
         "y": 1
       },
       "id": 3,
@@ -391,7 +476,7 @@
         "orientation": "horizontal",
         "justifyMode": "center",
         "text": {
-          "valueSize": 44
+          "valueSize": 36
         }
       },
       "pluginVersion": "",
@@ -417,7 +502,7 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "Exceptions that MapProxy did not catch itself, counted by the uWSGI workers in the selected time range. Errors that MapProxy catches are returned as HTTP 500 and are not counted here; see nginx 5xx ratio. \"No data\" means the MapProxy pods send no uWSGI metrics. Often this is a client that disconnected before the response was sent (\"OSError: write error\" in the logs), which is low priority. Redis connection errors are not counted here; see the Redis panel. Not affected by the nginx pod filter.",
+      "description": "Exceptions that MapProxy did not catch itself, counted by the uWSGI workers in the selected time range. Errors that MapProxy catches are returned as HTTP 500 and are not counted here; see nginx 5xx ratio. \"No data\" means the MapProxy pods send no uWSGI metrics. Often this is a client that disconnected before the response was sent (\"OSError: write error\" in the logs), which is low priority. Redis connection errors are not counted here; see the Redis errors tile. Not affected by the nginx pod filter. Click the tile to open the matching logs.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -434,13 +519,20 @@
             ]
           },
           "unit": "short",
-          "noValue": "No data"
+          "noValue": "No data",
+          "links": [
+            {
+              "title": "Open the exceptions in the logs",
+              "url": "/explore?schemaVersion=1&panes=%7B%22logs%22%3A%7B%22datasource%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%7D%2C%22editorMode%22%3A%22code%22%2C%22queryType%22%3A%22range%22%2C%22expr%22%3A%22%7Bk8s_namespace_name%3D%5C%22${namespace}%5C%22%2C%20k8s_deployment_name%3D~%5C%22.%2Amapproxy-${service}-.%2A%5C%22%2C%20k8s_container_name%3D%5C%22mapproxy%5C%22%7D%20%7C~%20%5C%22%28%3Fi%29%28traceback%7Cexception%7Cerror%29%5C%22%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+              "targetBlank": true
+            }
+          ]
         }
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 4,
-        "x": 20,
+        "x": 14,
         "y": 1
       },
       "id": 23,
@@ -458,7 +550,7 @@
         "orientation": "horizontal",
         "justifyMode": "center",
         "text": {
-          "valueSize": 44
+          "valueSize": 36
         }
       },
       "pluginVersion": "",
@@ -477,6 +569,178 @@
         }
       ],
       "title": "MapProxy exceptions",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
+      },
+      "description": "Redis errors and warnings in the MapProxy logs in the selected time range. Green 0 is healthy. Click the tile to open the matching log lines in Grafana Explore. Counts log lines that mention redis together with error, warn, exception or timeout, corrected for duplicate lines in Loki, so it can be slightly off. \"No data\" means the namespace sends no MapProxy logs. Not affected by the nginx pod filter.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.001
+              }
+            ]
+          },
+          "unit": "short",
+          "noValue": "No data",
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Open the Redis errors in the logs",
+              "url": "/explore?schemaVersion=1&panes=%7B%22logs%22%3A%7B%22datasource%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%7D%2C%22editorMode%22%3A%22code%22%2C%22queryType%22%3A%22range%22%2C%22expr%22%3A%22%7Bk8s_namespace_name%3D%5C%22${namespace}%5C%22%2C%20k8s_deployment_name%3D~%5C%22.%2Amapproxy-${service}-.%2A%5C%22%2C%20k8s_container_name%3D%5C%22mapproxy%5C%22%7D%20%7C~%20%5C%22%28%3Fi%29redis%5C%22%20%7C~%20%5C%22%28%3Fi%29%28error%7Cwarn%7Cexception%7Ctimeout%7Ctimed%20out%29%5C%22%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+              "targetBlank": true
+            }
+          ],
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 0.001,
+                "to": 0.999,
+                "result": {
+                  "text": "1",
+                  "color": "red",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        }
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 3,
+        "x": 18,
+        "y": 1
+      },
+      "id": 29,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "orientation": "horizontal",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
+          },
+          "expr": "sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"(?i)redis\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" [$__range])) / ${log_copies} or sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"}[$__range])) * 0",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "title": "Redis errors",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
+      },
+      "description": "S3 errors and warnings in the MapProxy logs in the selected time range, for example access denied, missing bucket, HTTP errors or timeouts when reading or writing tiles. Green 0 is healthy. Click the tile to open the matching log lines in Grafana Explore. Counts log lines, corrected for duplicate lines in Loki; one failed S3 request can write more than one line, so this is not the exact number of failed requests. A tile that is simply not in S3 yet is not an error. \"No data\" means the namespace sends no MapProxy logs. Not affected by the nginx pod filter.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.001
+              }
+            ]
+          },
+          "unit": "short",
+          "noValue": "No data",
+          "decimals": 0,
+          "links": [
+            {
+              "title": "Open the S3 errors in the logs",
+              "url": "/explore?schemaVersion=1&panes=%7B%22logs%22%3A%7B%22datasource%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%7D%2C%22editorMode%22%3A%22code%22%2C%22queryType%22%3A%22range%22%2C%22expr%22%3A%22%7Bk8s_namespace_name%3D%5C%22${namespace}%5C%22%2C%20k8s_deployment_name%3D~%5C%22.%2Amapproxy-${service}-.%2A%5C%22%2C%20k8s_container_name%3D%5C%22mapproxy%5C%22%7D%20%7C~%20%5C%22S3%5B%3A%20%5D%7CS3ConnectionError%7Cbotocore%7Cboto3%7Cwhen%20calling%20the%5C%22%20%7C~%20%5C%22%28%3Fi%29%28error%7Cwarn%7Cexception%7Ctimeout%7Ctimed%20out%29%5C%22%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
+              "targetBlank": true
+            }
+          ],
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 0.001,
+                "to": 0.999,
+                "result": {
+                  "text": "1",
+                  "color": "red",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        }
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 3,
+        "x": 21,
+        "y": 1
+      },
+      "id": 43,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "orientation": "horizontal",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
+          },
+          "expr": "sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"S3[: ]|S3ConnectionError|botocore|boto3|when calling the\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" [$__range])) / ${log_copies} or sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"}[$__range])) * 0",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "title": "S3 errors",
       "type": "stat"
     },
     {
@@ -523,14 +787,14 @@
         "h": 11,
         "w": 19,
         "x": 0,
-        "y": 5
+        "y": 6
       },
       "id": 9,
       "interval": "1m",
       "options": {
         "legend": {
           "displayMode": "list",
-          "placement": "bottom",
+          "placement": "right",
           "showLegend": true
         },
         "tooltip": {
@@ -591,6 +855,69 @@
       ],
       "title": "${service:text} latency",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "Requests to the selected service in the selected time range, counted by the nginx pods. \"No data\" means the nginx pods are not sending metrics; 0 means they are and there were no requests. A counter reset inside one pod is undercounted.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short",
+          "noValue": "No data"
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 19,
+        "y": 6
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "orientation": "horizontal",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "((sum(clamp_min(last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) - (last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__range) or last_over_time(mapproxy_${service}_requests_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__range]) * 0), 0)) > 0) or on () ((max(last_over_time(up{app=\"mapproxy-nginx\", namespace=\"$namespace\", instance=~\"$pod\"}[5m])) == 1) * 0))",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "${service:text} requests",
+      "type": "stat"
     },
     {
       "datasource": {
@@ -696,10 +1023,10 @@
         ]
       },
       "gridPos": {
-        "h": 11,
+        "h": 7,
         "w": 5,
         "x": 19,
-        "y": 5
+        "y": 10
       },
       "id": 5,
       "options": {
@@ -717,7 +1044,7 @@
         "justifyMode": "center",
         "text": {
           "titleSize": 16,
-          "valueSize": 44
+          "valueSize": 40
         }
       },
       "pluginVersion": "",
@@ -747,7 +1074,7 @@
           "refId": "B"
         }
       ],
-      "title": "p95 latency and busy workers",
+      "title": "Selected time range",
       "type": "stat"
     },
     {
@@ -755,43 +1082,570 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "Problem events per interval. Flat at 0 is healthy. The nginx series cover the shared nginx pods (WMTS and WMS); the MapProxy series follow the Service switch. nginx 5xx is empty also when the nginx pods send no metrics; see the nginx pods table. Compare spikes with the latency panel. MapProxy timeouts are workers killed because a request took too long.",
+      "description": "Number of requests to the selected service per interval, split by response time: low (up to {{ .Values.dashboards.latencyRanges.lowMaxMs }} ms), mid (up to {{ .Values.dashboards.latencyRanges.midMaxMs }} ms) and high (slower than that). Each line has its own band, separated by the dashed lines, and its own scale: it reaches the top of the band at its busiest interval in the selected time range. Hover for the number of requests, and do not compare heights between bands. The ms numbers on the left only show which response times a band covers; the height of a line inside its band is the number of requests. Includes failed requests. Measured by the nginx pods. The limits are set in the chart values (dashboards.latencyRanges); a limit that is not one of the histogram buckets is estimated.",
       "fieldConfig": {
         "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "max": 6,
+          "noValue": "No requests",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": " ",
+                  "index": 0
+                },
+                "1": {
+                  "text": "{{ divf .Values.dashboards.latencyRanges.lowMaxMs 2 }}",
+                  "index": 1
+                },
+                "2": {
+                  "text": "{{ .Values.dashboards.latencyRanges.lowMaxMs }}",
+                  "index": 2
+                },
+                "3": {
+                  "text": "{{ divf .Values.dashboards.latencyRanges.midMaxMs 2 }}",
+                  "index": 3
+                },
+                "4": {
+                  "text": "{{ .Values.dashboards.latencyRanges.midMaxMs }}",
+                  "index": 4
+                },
+                "5": {
+                  "text": "{{ mulf .Values.dashboards.latencyRanges.midMaxMs 2 }}",
+                  "index": 5
+                },
+                "6": {
+                  "text": " ",
+                  "index": 6
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 0.01,
+                "to": 0.99,
+                "result": {
+                  "text": " ",
+                  "index": 7
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 1.01,
+                "to": 1.99,
+                "result": {
+                  "text": " ",
+                  "index": 8
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 2.01,
+                "to": 2.99,
+                "result": {
+                  "text": " ",
+                  "index": 9
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 3.01,
+                "to": 3.99,
+                "result": {
+                  "text": " ",
+                  "index": 10
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 4.01,
+                "to": 4.99,
+                "result": {
+                  "text": " ",
+                  "index": 11
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 5.01,
+                "to": 5.99,
+                "result": {
+                  "text": " ",
+                  "index": 12
+                }
+              }
+            }
+          ],
           "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 70,
-            "lineWidth": 1,
-            "pointSize": 5,
-            "showPoints": "never",
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "fillOpacity": 0,
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisPlacement": "left",
+            "axisGridShow": false,
+            "scaleDistribution": {
+              "type": "linear"
+            },
             "stacking": {
               "group": "A",
-              "mode": "normal"
+              "mode": "none"
             }
-          },
-          "min": 0,
-          "unit": "short"
+          }
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byName",
-              "options": "nginx 5xx"
+              "id": "byFrameRefID",
+              "options": "A"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "orange"
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": true,
+                  "viz": false
                 }
               }
             ]
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "MapProxy exceptions"
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "mappings",
+                "value": []
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": true,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "mappings",
+                "value": []
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": true,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "F"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "mappings",
+                "value": []
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "G"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    8
+                  ]
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": true,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "H"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    8
+                  ]
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": true,
+                  "viz": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 12,
+        "x": 0,
+        "y": 17
+      },
+      "id": 37,
+      "interval": "1m",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "4 + clamp_max(1.8 * (round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () (1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0))))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0)) / on () clamp_min(max_over_time((round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () (1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0))))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0))[$__range:$__interval] @ end()), 1), 1.95)",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "High (over {{ .Values.dashboards.latencyRanges.midMaxMs }} ms)",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "2 + clamp_max(1.8 * (round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () histogram_fraction({{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0)) / on () clamp_min(max_over_time((round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () histogram_fraction({{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0))[$__range:$__interval] @ end()), 1), 1.95)",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "Mid ({{ .Values.dashboards.latencyRanges.lowMaxMs }}-{{ .Values.dashboards.latencyRanges.midMaxMs }} ms)",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "0 + clamp_max(1.8 * (round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0)) / on () clamp_min(max_over_time((round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0))[$__range:$__interval] @ end()), 1), 1.95)",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "Low (0-{{ .Values.dashboards.latencyRanges.lowMaxMs }} ms)",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () (1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0))))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "High (over {{ .Values.dashboards.latencyRanges.midMaxMs }} ms)",
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () histogram_fraction({{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "Mid ({{ .Values.dashboards.latencyRanges.lowMaxMs }}-{{ .Values.dashboards.latencyRanges.midMaxMs }} ms)",
+          "range": true,
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "(round((sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) > 0) * on () histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)))) or on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset $__interval) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[$__interval]) * 0), 0)) * 0))",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "Low (0-{{ .Values.dashboards.latencyRanges.lowMaxMs }} ms)",
+          "range": true,
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "vector(2)",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "{{ .Values.dashboards.latencyRanges.lowMaxMs }} ms limit",
+          "range": true,
+          "refId": "G"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+          },
+          "expr": "vector(4)",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "{{ .Values.dashboards.latencyRanges.midMaxMs }} ms limit",
+          "range": true,
+          "refId": "H"
+        }
+      ],
+      "title": "${service:text} requests by response time",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
+      },
+      "description": "Share of slow requests in the worst minute of each interval, so short slow peaks stay visible in long time ranges. Yellow is mid and red, stacked on top, is high, so the full height is all requests slower than low. Both come from the same minute: the one with the largest share of slow requests. Minutes with fewer than 10 requests are left out, because one slow request would look like a peak; the panel on the left still counts them. Uses the same ranges as that panel (dashboards.latencyRanges in the chart values), with the same estimate for limits that are not histogram buckets. Includes failed requests. Measured by the nginx pods.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "pointSize": 5,
+            "showPoints": "never",
+            "barAlignment": 0,
+            "barWidthFactor": 0.9,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "decimals": 0,
+          "min": 0,
+          "noValue": "No minute with 10 or more requests",
+          "unit": "percentunit",
+          "max": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
             },
             "properties": [
               {
@@ -805,8 +1659,8 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "MapProxy timeouts"
+              "id": "byFrameRefID",
+              "options": "B"
             },
             "properties": [
               {
@@ -817,47 +1671,17 @@
                 }
               }
             ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "MapProxy restarts"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "dark-red"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "nginx restarts"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "purple"
-                }
-              }
-            ]
           }
         ]
       },
       "gridPos": {
-        "h": 6,
+        "h": 12,
         "w": 12,
-        "x": 0,
-        "y": 16
+        "x": 12,
+        "y": 17
       },
-      "id": 25,
-      "interval": "2m",
+      "id": 38,
+      "interval": "1m",
       "options": {
         "legend": {
           "displayMode": "list",
@@ -866,7 +1690,7 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "desc"
+          "sort": "none"
         }
       },
       "pluginVersion": "",
@@ -876,10 +1700,10 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "sum(clamp_min(last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[$__interval]) - (last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[1h] offset $__interval) or last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"5..\"}[$__interval]) * 0), 0))",
+          "expr": "clamp_min(floor(max_over_time(((floor((1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) * 0), 0)))) * 1000) + (1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) * 0), 0)))) / 2) and on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1m]) * 0), 0)) >= 10))[$__interval:1m])) / 1000 - 2 * (max_over_time(((floor((1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) * 0), 0)))) * 1000) + (1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) * 0), 0)))) / 2) and on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1m]) * 0), 0)) >= 10))[$__interval:1m]) % 1), 0)",
           "format": "time_series",
           "instant": false,
-          "legendFormat": "nginx 5xx",
+          "legendFormat": "Mid ({{ .Values.dashboards.latencyRanges.lowMaxMs }}-{{ .Values.dashboards.latencyRanges.midMaxMs }} ms)",
           "range": true,
           "refId": "A"
         },
@@ -888,240 +1712,17 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "round(sum(increase(uwsgi_worker_exceptions_total{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__interval])))",
+          "expr": "2 * (max_over_time(((floor((1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.lowMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) * 0), 0)))) * 1000) + (1 - histogram_fraction(0, {{ divf .Values.dashboards.latencyRanges.midMaxMs 1000 }}, sum by (le) (clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\"}[1m]) * 0), 0)))) / 2) and on () (sum(clamp_min(last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1m]) - (last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1h] offset 1m) or last_over_time(mapproxy_${service}_request_duration_seconds_bucket{namespace=\"$namespace\", instance=~\"$pod\", le=\"+Inf\"}[1m]) * 0), 0)) >= 10))[$__interval:1m]) % 1)",
           "format": "time_series",
           "instant": false,
-          "legendFormat": "MapProxy exceptions",
+          "legendFormat": "High (over {{ .Values.dashboards.latencyRanges.midMaxMs }} ms)",
           "range": true,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "round(sum(increase(uwsgi_worker_harakiri_count_total{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__interval])))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "MapProxy timeouts",
-          "range": true,
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "round(sum(increase(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"}[$__interval])))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "MapProxy restarts",
-          "range": true,
-          "refId": "D"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-          },
-          "expr": "round(sum(increase(kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", pod=~\".*mapproxy-nginx-.*\"}[$__interval])))",
-          "format": "time_series",
-          "instant": false,
-          "legendFormat": "nginx restarts",
-          "range": true,
-          "refId": "E"
-        }
-      ],
-      "title": "When it broke",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "loki",
-        "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
-      },
-      "description": "Redis errors and warnings in the MapProxy logs: which pods, the message, how many times, and when it last appeared in the selected time range. The footer under Pod is the number of different pods affected. Count is corrected for duplicate log lines in Loki, so it can be slightly off. Matches any log line that mentions redis together with error, warn, exception or timeout. Empty also when a namespace sends no MapProxy logs. Not affected by the nginx pod filter.",
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "No Redis errors or warnings"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Pod"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 230
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "auto",
-                  "wrapText": true
-                }
-              },
-              {
-                "id": "custom.wrapText",
-                "value": true
-              },
-              {
-                "id": "custom.footer.reducers",
-                "value": [
-                  "distinctCount"
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Message"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text",
-                  "wrapText": true
-                }
-              },
-              {
-                "id": "custom.wrapText",
-                "value": true
-              },
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "regex",
-                    "options": {
-                      "pattern": "/^WARN/",
-                      "result": {
-                        "color": "orange",
-                        "index": 0
-                      }
-                    }
-                  },
-                  {
-                    "type": "regex",
-                    "options": {
-                      "pattern": "/.*/",
-                      "result": {
-                        "color": "red",
-                        "index": 1
-                      }
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Last seen"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dateTimeAsIso"
-              },
-              {
-                "id": "custom.width",
-                "value": 155
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Count"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "locale"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 80
-              }
-            ]
-          }
-        ]
-      },
-      "gridPos": {
-        "h": 6,
-        "w": 12,
-        "x": 12,
-        "y": 16
-      },
-      "id": 29,
-      "options": {},
-      "pluginVersion": "",
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
-          },
-          "expr": "max by (k8s_pod_name, message) (max_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"(?i)redis\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" | regexp `(?P<message>(?:(?:ERROR|WARNING|WARN|CRITICAL) - )?\\S*(?i:redis).{0,200})` | label_format ts=`{{ "{{" }} __timestamp__ | unixEpoch {{ "}}" }}` | unwrap ts [$__range])) * 1000",
-          "queryType": "instant",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
-          },
-          "expr": "sum by (k8s_pod_name, message) (count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"(?i)redis\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" | regexp `(?P<message>(?:(?:ERROR|WARNING|WARN|CRITICAL) - )?\\S*(?i:redis).{0,200})` [$__range])) / ${log_copies}",
-          "queryType": "instant",
           "refId": "B"
         }
       ],
-      "title": "MapProxy Redis errors",
-      "type": "table",
-      "transformations": [
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "exclude": {
-              "names": [
-                "Time"
-              ]
-            }
-          }
-        },
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {},
-            "indexByName": {
-              "k8s_pod_name": 0,
-              "message": 1,
-              "Value #B": 2,
-              "Value #A": 3
-            },
-            "renameByName": {
-              "k8s_pod_name": "Pod",
-              "message": "Message",
-              "Value #A": "Last seen",
-              "Value #B": "Count"
-            }
-          }
-        }
-      ]
+      "title": "${service:text} QoS: slow request peaks",
+      "type": "timeseries",
+      "maxDataPoints": 40
     },
     {
       "collapsed": true,
@@ -1129,7 +1730,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 22
+        "y": 29
       },
       "id": 18,
       "title": "Traffic over time",
@@ -1194,7 +1795,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 23
+            "y": 30
           },
           "id": 7,
           "interval": "1m",
@@ -1235,7 +1836,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 30
       },
       "id": 20,
       "title": "Breakdowns (filtered by Client and Layer)",
@@ -1506,7 +2107,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 24
+            "y": 31
           },
           "id": 11,
           "options": {},
@@ -1623,7 +2224,7 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "description": "Requests per layer, top 10. \"none\" is a request without a layer, such as GetCapabilities. Share is the part of all requests that match the filters. Measured by the nginx pods.",
+          "description": "Requests per layer, top 10. \"none\" is a request without a layer, such as GetCapabilities. \"multiple\" is a WMS request for several layers at once. \"other\" is a failed request or an unusual layer name. \"unauthorized\" is a rejected token (401/403). Share is the part of all requests that match the filters. Measured by the nginx pods.",
           "fieldConfig": {
             "defaults": {
               "noValue": "No requests"
@@ -1863,7 +2464,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 24
+            "y": 31
           },
           "id": 12,
           "options": {},
@@ -2206,7 +2807,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 24
+            "y": 31
           },
           "id": 13,
           "options": {},
@@ -2447,7 +3048,7 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 32
+            "y": 39
           },
           "id": 34,
           "interval": "1m",
@@ -2481,7 +3082,7 @@
                 "type": "prometheus",
                 "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
               },
-              "expr": "sum by (status_code) (clamp_min(last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) - (last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\"}[1h] offset $__interval) or last_over_time(nginx_http_errors_total{namespace=\"$namespace\", instance=~\"$pod\"}[$__interval]) * 0), 0)) > 0",
+              "expr": "sum by (status_code) (clamp_min(last_over_time({__name__=~\"nginx_http_(errors|responses)_total\", namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"[45]..\"}[$__interval]) - (last_over_time({__name__=~\"nginx_http_(errors|responses)_total\", namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"[45]..\"}[1h] offset $__interval) or last_over_time({__name__=~\"nginx_http_(errors|responses)_total\", namespace=\"$namespace\", instance=~\"$pod\", status_code=~\"[45]..\"}[$__interval]) * 0), 0)) > 0",
               "format": "time_series",
               "instant": false,
               "legendFormat": "{{ "{{" }}status_code{{ "}}" }}",
@@ -2718,7 +3319,7 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 32
+            "y": 39
           },
           "id": 16,
           "options": {},
@@ -3047,7 +3648,7 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 32
+            "y": 39
           },
           "id": 14,
           "options": {},
@@ -3150,7 +3751,7 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "description": "Requests per second (RPS) over time for the 10 layers with the highest peaks. Each point is the busiest minute in its interval, as a 1-minute average, so shorter bursts can be higher. Others are not shown; use the filters at the top to find them. \"none\" is a request without a layer, such as GetCapabilities. Measured by the nginx pods.",
+          "description": "Requests per second (RPS) over time for the 10 layers with the highest peaks. Each point is the busiest minute in its interval, as a 1-minute average, so shorter bursts can be higher. Others are not shown; use the filters at the top to find them. \"none\" is a request without a layer, such as GetCapabilities. \"multiple\" is a WMS request for several layers at once. \"other\" is a failed request or an unusual layer name. \"unauthorized\" is a rejected token (401/403). Measured by the nginx pods.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -3175,7 +3776,7 @@
             "h": 11,
             "w": 12,
             "x": 0,
-            "y": 40
+            "y": 47
           },
           "id": 30,
           "interval": "1m",
@@ -3239,7 +3840,7 @@
             "h": 11,
             "w": 12,
             "x": 12,
-            "y": 40
+            "y": 47
           },
           "id": 33,
           "interval": "1m",
@@ -3281,7 +3882,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 24
+        "y": 31
       },
       "id": 27,
       "title": "Pods (MapProxy and nginx)",
@@ -3602,7 +4203,7 @@
             "h": 6,
             "w": 24,
             "x": 0,
-            "y": 25
+            "y": 32
           },
           "id": 26,
           "options": {},
@@ -4020,7 +4621,7 @@
             "h": 6,
             "w": 24,
             "x": 0,
-            "y": 31
+            "y": 38
           },
           "id": 36,
           "options": {},
