@@ -576,7 +576,7 @@
         "type": "loki",
         "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
       },
-      "description": "Redis errors and warnings in the MapProxy logs in the selected time range. Green 0 is healthy. Click the tile to open the matching log lines in Grafana Explore. Counts log lines that mention redis together with error, warn, exception or timeout, corrected for duplicate lines in Loki, so it can be slightly off. \"No data\" means the namespace sends no MapProxy logs. Not affected by the nginx pod filter.",
+      "description": "Redis errors and warnings in the MapProxy logs in the selected time range. Green 0 is healthy. Click the tile to open the matching log lines in Grafana Explore. Counts log lines that mention redis together with error, warn, exception or timeout. \"No data\" means the namespace sends no MapProxy logs. Not affected by the nginx pod filter.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -588,7 +588,7 @@
               },
               {
                 "color": "red",
-                "value": 0.001
+                "value": 1
               }
             ]
           },
@@ -600,20 +600,6 @@
               "title": "Open the Redis errors in the logs",
               "url": "/explore?schemaVersion=1&panes=%7B%22logs%22%3A%7B%22datasource%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%7D%2C%22editorMode%22%3A%22code%22%2C%22queryType%22%3A%22range%22%2C%22expr%22%3A%22%7Bk8s_namespace_name%3D%5C%22${namespace}%5C%22%2C%20k8s_deployment_name%3D~%5C%22.%2Amapproxy-${service}-.%2A%5C%22%2C%20k8s_container_name%3D%5C%22mapproxy%5C%22%7D%20%7C~%20%5C%22%28%3Fi%29redis%5C%22%20%7C~%20%5C%22%28%3Fi%29%28error%7Cwarn%7Cexception%7Ctimeout%7Ctimed%20out%29%5C%22%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
               "targetBlank": true
-            }
-          ],
-          "mappings": [
-            {
-              "type": "range",
-              "options": {
-                "from": 0.001,
-                "to": 0.999,
-                "result": {
-                  "text": "1",
-                  "color": "red",
-                  "index": 0
-                }
-              }
             }
           ]
         }
@@ -649,7 +635,7 @@
             "type": "loki",
             "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
           },
-          "expr": "sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"(?i)redis\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" [$__range])) / ${log_copies} or sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"}[$__range])) * 0",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"(?i)redis\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" [$__range])) or sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"}[$__range])) * 0",
           "queryType": "instant",
           "refId": "A"
         }
@@ -662,7 +648,7 @@
         "type": "loki",
         "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
       },
-      "description": "S3 errors and warnings in the MapProxy logs in the selected time range, for example access denied, missing bucket, HTTP errors or timeouts when reading or writing tiles. Green 0 is healthy. Click the tile to open the matching log lines in Grafana Explore. Counts log lines, corrected for duplicate lines in Loki; one failed S3 request can write more than one line, so this is not the exact number of failed requests. A tile that is simply not in S3 yet is not an error. \"No data\" means the namespace sends no MapProxy logs. Not affected by the nginx pod filter.",
+      "description": "S3 errors and warnings in the MapProxy logs in the selected time range, for example access denied, missing bucket, HTTP errors or timeouts when reading or writing tiles. Green 0 is healthy. Click the tile to open the matching log lines in Grafana Explore. Counts log lines; one failed S3 request can write more than one line, so this is not the exact number of failed requests. A tile that is simply not in S3 yet is not an error. \"No data\" means the namespace sends no MapProxy logs. Not affected by the nginx pod filter.",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -674,7 +660,7 @@
               },
               {
                 "color": "red",
-                "value": 0.001
+                "value": 1
               }
             ]
           },
@@ -686,20 +672,6 @@
               "title": "Open the S3 errors in the logs",
               "url": "/explore?schemaVersion=1&panes=%7B%22logs%22%3A%7B%22datasource%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22loki%22%2C%22uid%22%3A%22{{ .Values.dashboards.lokiDatasourceUid }}%22%7D%2C%22editorMode%22%3A%22code%22%2C%22queryType%22%3A%22range%22%2C%22expr%22%3A%22%7Bk8s_namespace_name%3D%5C%22${namespace}%5C%22%2C%20k8s_deployment_name%3D~%5C%22.%2Amapproxy-${service}-.%2A%5C%22%2C%20k8s_container_name%3D%5C%22mapproxy%5C%22%7D%20%7C~%20%5C%22S3%5B%3A%20%5D%7CS3ConnectionError%7Cbotocore%7Cboto3%7Cwhen%20calling%20the%5C%22%20%7C~%20%5C%22%28%3Fi%29%28error%7Cwarn%7Cexception%7Ctimeout%7Ctimed%20out%29%5C%22%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D",
               "targetBlank": true
-            }
-          ],
-          "mappings": [
-            {
-              "type": "range",
-              "options": {
-                "from": 0.001,
-                "to": 0.999,
-                "result": {
-                  "text": "1",
-                  "color": "red",
-                  "index": 0
-                }
-              }
             }
           ]
         }
@@ -735,7 +707,7 @@
             "type": "loki",
             "uid": "{{ .Values.dashboards.lokiDatasourceUid }}"
           },
-          "expr": "sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"S3[: ]|S3ConnectionError|botocore|boto3|when calling the\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" [$__range])) / ${log_copies} or sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"}[$__range])) * 0",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"} |~ \"S3[: ]|S3ConnectionError|botocore|boto3|when calling the\" |~ \"(?i)(error|warn|exception|timeout|timed out)\" [$__range])) or sum(count_over_time({k8s_namespace_name=\"$namespace\", k8s_deployment_name=~\".*mapproxy-${service}-.*\", k8s_container_name=\"mapproxy\"}[$__range])) * 0",
           "queryType": "instant",
           "refId": "A"
         }
@@ -4922,33 +4894,6 @@
         "skipUrlSync": false,
         "sort": 1,
         "type": "query"
-      },
-      {
-        "allowCustomValue": false,
-        "current": {
-          "text": "1",
-          "value": "1"
-        },
-        "datasource": {
-          "type": "prometheus",
-          "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
-        },
-        "hide": 2,
-        "includeAll": false,
-        "label": "Log copies",
-        "multi": false,
-        "name": "log_copies",
-        "options": [],
-        "query": {
-          "query": "query_result(max(kube_deployment_status_replicas_ready{exported_namespace=\"infra-services\", deployment=\"infra-alloy\"} or vector(1)))",
-          "refId": "StandardVariableQuery"
-        },
-        "refresh": 2,
-        "regex": "/} (\\d+)/",
-        "skipUrlSync": true,
-        "sort": 1,
-        "type": "query",
-        "description": "Copies of each log line in Loki: every running infra-alloy collector sends the same lines. Used to correct log counts. Falls back to 1."
       }
     ]
   },
