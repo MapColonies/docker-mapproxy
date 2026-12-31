@@ -896,7 +896,7 @@
         "type": "prometheus",
         "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
       },
-      "description": "**p95 latency:** 95% of successful requests to the selected service were faster than this in the selected time range. Estimated from buckets; the top bucket is 10 s. Measured by the nginx pods. Shown only from 100 successful requests; below that it is just the slowest request or two.\n\n**Peak busy workers:** Busiest MapProxy pod: the highest share of its uWSGI workers busy at once in the selected time range. Each pod has its own queue, so one full pod makes requests wait even when other pods are free. Click the number to compare pods. Includes pods that have since been replaced. Not affected by the nginx pod filter.",
+      "description": "**p95 latency:** 95% of successful requests to the selected service were faster than this in the selected time range. Estimated from buckets; the top bucket is 10 s. Measured by the nginx pods. Shown only from 100 successful requests; below that it is just the slowest request or two.\n\n**Peak listen queue:** The most requests waiting at once for a free uWSGI worker thread on any one MapProxy pod in the selected time range (the uWSGI listen queue length). 0 means no request had to wait. Orange from 1, red from 50; the queue holds 100 by default and requests beyond that are refused. Each pod has its own queue, so one pod can have requests waiting while other pods are free. Sampled every 30 s, so shorter queues can be missed. Click the number to compare pods. Includes pods that have since been replaced. Not affected by the nginx pod filter.",
       "fieldConfig": {
         "defaults": {
           "noValue": "No data"
@@ -952,7 +952,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Peak busy workers"
+              "options": "Peak listen queue"
             },
             "properties": [
               {
@@ -966,18 +966,18 @@
                     },
                     {
                       "color": "orange",
-                      "value": 0.7
+                      "value": 1
                     },
                     {
                       "color": "red",
-                      "value": 0.9
+                      "value": 50
                     }
                   ]
                 }
               },
               {
                 "id": "unit",
-                "value": "percentunit"
+                "value": "none"
               },
               {
                 "id": "links",
@@ -1038,10 +1038,10 @@
             "type": "prometheus",
             "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
           },
-          "expr": "max(max_over_time((sum by (instance) (uwsgi_worker_busy{namespace=\"$namespace\", app=\"mapproxy-${service}\"}) / count by (instance) (uwsgi_worker_busy{namespace=\"$namespace\", app=\"mapproxy-${service}\"}))[$__range:1m]))",
+          "expr": "max(max_over_time(uwsgi_listen_queue_length{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__range]))",
           "format": "time_series",
           "instant": true,
-          "legendFormat": "Peak busy workers",
+          "legendFormat": "Peak listen queue",
           "range": false,
           "refId": "B"
         }
@@ -3865,7 +3865,7 @@
             "type": "datasource",
             "uid": "-- Mixed --"
           },
-          "description": "MapProxy pods of the selected service, not-ready ones first. Opened by clicking MapProxy pods or Peak busy workers. Peak busy workers is the highest share of that pod's workers busy at once in the selected time range. A pod that could not be created at all has no name to list. Share of requests is how the requests in that range were split between the pods listed here. Health checks (one every 10 s per pod) are subtracted, so it is an estimate; it needs at least about 50 real requests in the range. CPU and memory are the highest usage of the mapproxy container in the selected time range (CPU as a 2-minute average), without the small sidecar containers. \"Of limit\" compares that peak with the container limit.",
+          "description": "MapProxy pods of the selected service, not-ready ones first. Opened by clicking MapProxy pods or Peak listen queue. Peak listen queue is the most requests waiting at once for a free uWSGI worker thread on that pod in the selected time range (its listen queue length); 0 means none had to wait. A pod that could not be created at all has no name to list. Share of requests is how the requests in that range were split between the pods listed here. Health checks (one every 10 s per pod) are subtracted, so it is an estimate; it needs at least about 50 real requests in the range. CPU and memory are the highest usage of the mapproxy container in the selected time range (CPU as a 2-minute average), without the small sidecar containers. \"Of limit\" compares that peak with the container limit.",
           "fieldConfig": {
             "defaults": {
               "noValue": "No pods found"
@@ -3908,12 +3908,12 @@
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Peak busy workers"
+                  "options": "Peak listen queue"
                 },
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "percentunit"
+                    "value": "none"
                   },
                   {
                     "id": "decimals",
@@ -3930,11 +3930,11 @@
                         },
                         {
                           "color": "orange",
-                          "value": 0.7
+                          "value": 1
                         },
                         {
                           "color": "red",
-                          "value": 0.9
+                          "value": 50
                         }
                       ]
                     }
@@ -4198,7 +4198,7 @@
                 "type": "prometheus",
                 "uid": "{{ .Values.dashboards.prometheusDatasourceUid }}"
               },
-              "expr": "(max by (pod) (label_replace(max_over_time((sum by (instance) (uwsgi_worker_busy{namespace=\"$namespace\", app=\"mapproxy-${service}\"}) / count by (instance) (uwsgi_worker_busy{namespace=\"$namespace\", app=\"mapproxy-${service}\"}))[$__range:1m]), \"pod\", \"$1\", \"instance\", \"(.+)\")) and on (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1)) or on (pod) (max by (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1) * 0 - 1)",
+              "expr": "(max by (pod) (label_replace(max_over_time(uwsgi_listen_queue_length{namespace=\"$namespace\", app=\"mapproxy-${service}\"}[$__range]), \"pod\", \"$1\", \"instance\", \"(.+)\")) and on (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1)) or on (pod) (max by (pod) (kube_pod_status_phase{exported_namespace=\"$namespace\", pod=~\".*mapproxy-${service}-.*\"} == 1) * 0 - 1)",
               "format": "table",
               "instant": true,
               "legendFormat": "__auto",
@@ -4303,7 +4303,7 @@
                   "pod": "Pod",
                   "Value #A": "Status",
                   "phase": "Phase",
-                  "Value #B": "Peak busy workers",
+                  "Value #B": "Peak listen queue",
                   "Value #C": "Share of requests",
                   "Value #D": "Peak CPU",
                   "Value #E": "CPU of limit",
@@ -4831,7 +4831,7 @@
         "skipUrlSync": false,
         "sort": 1,
         "type": "query",
-        "description": "nginx pods that counted the requests. Filters the request, error and latency panels only; MapProxy pods, busy workers, exceptions and Redis are not affected."
+        "description": "nginx pods that counted the requests. Filters the request, error and latency panels only; MapProxy pods, listen queue, exceptions and Redis are not affected."
       },
       {
         "allValue": ".*",
