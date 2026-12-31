@@ -523,3 +523,21 @@ uwsgiExporter:
       requests:
         cpu: 100m
         memory: 128Mi
+
+# Grafana dashboard for the metrics from nginx.fluentbit. Enable it in only one release per Grafana
+# (fixed file name and UID), in a namespace that Grafana's dashboard sidecar watches.
+dashboards:
+  enabled: false
+  folder: Raster
+  # Grafana datasource UIDs: MapProxy metrics, MapProxy pod logs, and container CPU and memory.
+  # kubernetesDatasourceUid has no standard value and is required when enabled.
+  prometheusDatasourceUid: prometheus
+  lokiDatasourceUid: loki
+  kubernetesDatasourceUid: ""
+  # Limits of the low and mid response time ranges, in ms. Counts are exact when a limit is a
+  # request_duration_seconds bucket (5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000).
+  latencyRanges:
+    lowMaxMs: 100
+    midMaxMs: 500
+  # Namespace selected when the dashboard opens; defaults to the release namespace
+  defaultNamespace: ""
