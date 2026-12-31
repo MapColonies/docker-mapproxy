@@ -4765,8 +4765,8 @@
       {
         "allowCustomValue": true,
         "current": {
-          "text": "{{ .Values.dashboards.defaultEnvironment | default .Release.Namespace }}",
-          "value": "{{ .Values.dashboards.defaultEnvironment | default .Release.Namespace }}"
+          "text": "{{ .Values.dashboards.defaultNamespace | default .Release.Namespace }}",
+          "value": "{{ .Values.dashboards.defaultNamespace | default .Release.Namespace }}"
         },
         "datasource": {
           "type": "prometheus",

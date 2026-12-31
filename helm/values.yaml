@@ -526,26 +526,20 @@ uwsgiExporter:
         cpu: 100m
         memory: 128Mi
 
-# Grafana dashboard for the metrics that nginx.fluentbit derives from the access log.
-# It has an environment picker, so enable it in only one release per Grafana: releases
-# sharing a Grafana would overwrite each other's copy.
+# Grafana dashboard for the metrics from nginx.fluentbit. Enable it in only one release per Grafana
+# (fixed file name and UID), in a namespace that Grafana's dashboard sidecar watches.
 dashboards:
   enabled: false
-  # Grafana folder to load the dashboard into
   folder: Raster
-  # UID of the Grafana datasource holding the MapProxy metrics
+  # Grafana datasource UIDs: MapProxy metrics, MapProxy pod logs, and container CPU and memory.
+  # kubernetesDatasourceUid has no standard value and is required when enabled.
   prometheusDatasourceUid: prometheus
-  # UID of the Grafana Loki datasource holding the MapProxy pod logs (Redis errors tile and links to the logs)
   lokiDatasourceUid: loki
-  # UID of the Grafana Prometheus datasource holding container CPU and memory (pods table).
-  # Required when enabled: there is no standard UID for it, so set the one from your Grafana.
   kubernetesDatasourceUid: ""
-  # Response time ranges for the "requests by response time" and QoS panels, in ms:
-  # low is 0 to lowMaxMs, mid is lowMaxMs to midMaxMs, high is anything slower.
-  # Counts are exact when a limit is also a bucket of the request_duration_seconds metrics
-  # (5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000 or 10000 ms), otherwise estimated.
+  # Limits of the low and mid response time ranges, in ms. Counts are exact when a limit is a
+  # request_duration_seconds bucket (5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000).
   latencyRanges:
     lowMaxMs: 100
     midMaxMs: 500
   # Namespace selected when the dashboard opens; defaults to the release namespace
-  defaultEnvironment: ""
+  defaultNamespace: ""
